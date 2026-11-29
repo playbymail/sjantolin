@@ -236,7 +236,7 @@ Each phase ends with passing `go vet ./...` and `go test ./...`, a version bump 
    6. Settlements (`settle` GET/POST, `settlement_join`, `settlement_kick`, `kick_out`)
    7. Skills (`/game/skills` GET, buy, sell)
    *Done when:* every action, move, chat mode, and skill operation works and is tested.
-6. **Ticks and scheduler.**
+6. **Ticks and scheduler.** *(Done.)*
    All 14 active tick jobs (`ap`, `hourly`, `day`), `game.Scheduler`, and `sjantolin tick <ap|hourly|day>`.
    *Done when:* every tick job has deterministic fixed-clock/seeded tests and scheduler restart behavior is tested.
 7. **Remaining pages, manage app, and admin/dev tools.**
@@ -250,8 +250,10 @@ Each phase ends with passing `go vet ./...` and `go test ./...`, a version bump 
 Tracked as CoffeeScript files are read and translated.
 
 Fix (bugs, crashes, security):
-- `bin/tick_hourly/drown` line 48 calls `db.character().updateOne(...)` instead of `db.characters()`, crashing when a player drowns to 0 HP. Fixed: increment `deaths` on `characters`.
-- `bin/tick_day/hold_elections` has broken CoffeeScript indentation after `return cb() unless settlement.population > 0`, never calls its defined `filter_inactive_members`, and crashes if `candidates` is empty. Fixed: properly filter active members and handle empty candidate lists cleanly.
+- `bin/tick_hourly/drown` line 48 calls `db.character().updateOne(...)` instead of `db.characters()`, crashing when a player drowns to 0 HP (and would have double-incremented `deaths` since `update_character_hp` already increments `deaths`). Fixed: `TickDrown` updates HP via `UpdateCharacterHP` (recording `last_death` and incrementing `deaths` once).
+- `bin/tick_day/hold_elections` has broken CoffeeScript indentation after `return cb() unless settlement.population > 0`, never calls its defined `filter_inactive_members`, and crashes if `candidates` is empty. Fixed: properly filter active members, handle empty candidate lists and vacant leader seats cleanly, and only send election notices when leadership changes.
+- `bin/tick_hourly/diminish_campfires` and `bin/tick_day/storms` passed `sender = null` to `send_message_coords`, which `send_message_all` silently dropped. Fixed: `game.SendMessageAll` supports `sender == nil` system/environmental notifications.
+- `bin/tick_day/hunger` did not filter out wildlife creatures (`creature: {$exists: false}`). Fixed: `TickHunger` queries only living active player characters (`is_creature = 0`).
 - `apps/game/routes/dev.coffee` mutates state via `GET` on `/dev/replenish-ap`, `/dev/replenish-hp`, and `/dev/daze`, and `/logout` uses `GET`. Fixed: make mutating routes `POST` under `http.CrossOriginProtection`.
 - `apps/manage/routes/allchat.coffee` declares `(req, res, err)` instead of `(req, res, next)` and calls `next err` in `.catch`, crashing on error. Fixed in Go error handling.
 - `apps/website/routes/profile.coffee` and `settlement.coffee` accept arbitrary URLs in `image_url` / `website_url`. Fixed: restrict to `http`/`https`.
@@ -279,7 +281,7 @@ Preserve and document (game rules & balance — audit further in Phases 2–6):
 - `data/items/huckleberry.coffee` returns literal `0.5` in Winter instead of `odds * 0.5`. Preserved via `Item.WinterSearchLiteral`.
 - `data/terrains/lake_shore.coffee` returns `{stone: 0.25}` directly without `define_loot_table` (no search diminishing returns). Preserved via `Terrain.SearchNoDiminishing`.
 - `bin/tick_hunger/_tick` is a no-op; hunger runs once daily inside `bin/tick_day/_tick` (`bin/tick_day/hunger`).
-- `bin/tick_day/hunger` auto-eats a food item from inventory whenever the character has any food (even if `hunger > 0`), and only reduces `hunger` / `hp` / `hp_max` when carrying no food. Document and confirm during Phase 6.
+- `bin/tick_day/hunger` auto-eats a food item from inventory whenever the character has any food (even if `hunger > 0`), only reduces `hunger` / `hp` / `hp_max` when carrying no food, and does not send the `hungry` event message (which only existed in the uninvoked scratch script `hungertest`). Preserved in `game.TickHunger`.
 - `time.js` computes the game year from `2009-03-16 UTC` with 12 real-life days per year (3 days per season, 1 day per Early/Mid/Late month). Keep the exact arithmetic.
 - `config.coffee` sets `ap_per_hour = 3.0`, `maximum_level = 18` (17 skills), `default_terrain = 'sea_deep'`, and starting item `1x ocarina` (unlike Ruby Shintolin's 9 noobcakes).
 - `bin/tick_ap/recover_ap` runs every 10 minutes, adding `(recovery / 60.0) * 10.0` AP up to 100.

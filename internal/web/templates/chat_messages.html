@@ -237,7 +237,7 @@
 
 {{define "chat_drowning"}}<div class="action">You take <span class="damage">{{.Payload.Damage}} HP</span> damage as you struggle to hold your head above the water. {{if .Payload.Kill}}The surface fades away above you as <span class="knockout">you drown</span>.{{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
 
-{{define "chat_election"}}<div class="action"><a href="/profile/{{.Payload.WinnerSlug}}">@{{.Payload.WinnerName}}</a> has defeated <a href="/profile/{{.Payload.LoserSlug}}">@{{.Payload.LoserName}}</a> to become {{.Payload.LeaderTitle}} of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+{{define "chat_election"}}<div class="action"><a href="/profile/{{.Payload.WinnerSlug}}">@{{.Payload.WinnerName}}</a>{{if .Payload.LoserName}} has defeated <a href="/profile/{{.Payload.LoserSlug}}">@{{.Payload.LoserName}}</a>{{else}} has been elected{{end}} to become {{.Payload.LeaderTitle}} of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
 
 {{define "chat_evicted"}}<div class="action">You have been kicked out of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a> by its leader, <a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
 

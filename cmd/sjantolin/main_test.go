@@ -17,6 +17,7 @@ import (
 
 	"github.com/playbymail/sjantolin"
 	"github.com/playbymail/sjantolin/internal/dotenv"
+	"github.com/playbymail/sjantolin/internal/game"
 )
 
 // syncBuffer is a bytes.Buffer that the server goroutine can write to while
@@ -148,6 +149,38 @@ func TestBootstrap(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), "4466 tiles") || !strings.Contains(stdout.String(), "created=true") {
 		t.Errorf("stdout = %q, want 4466 tiles and created=true", stdout.String())
+	}
+}
+
+func TestTickCommand(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "tick.db")
+	if err := run(t.Context(), []string{"-env", "test", "initdb", "-db", db}, io.Discard, io.Discard); err != nil {
+		t.Fatalf("initdb: %v", err)
+	}
+
+	for _, tc := range []struct {
+		group string
+		want  string
+	}{
+		{"ap", "tick ap:"},
+		{"hourly", "tick hourly:"},
+		{"day", "tick day:"},
+	} {
+		var stdout bytes.Buffer
+		err := run(t.Context(), []string{"-env", "test", "tick", "-db", db, tc.group}, &stdout, io.Discard)
+		if err != nil {
+			t.Fatalf("tick %s: %v", tc.group, err)
+		}
+		if !strings.Contains(stdout.String(), tc.want) {
+			t.Errorf("tick %s stdout = %q, want substring %q", tc.group, stdout.String(), tc.want)
+		}
+	}
+
+	if err := run(t.Context(), []string{"-env", "test", "tick", "-db", db, "bogus"}, io.Discard, io.Discard); !errors.Is(err, game.ErrUnknownTickGroup) {
+		t.Errorf("tick bogus err = %v, want ErrUnknownTickGroup", err)
+	}
+	if err := run(t.Context(), []string{"-env", "test", "tick", "-db", db}, io.Discard, io.Discard); err == nil {
+		t.Error("tick with no group: err = nil, want error")
 	}
 }
 

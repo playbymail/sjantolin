@@ -210,6 +210,16 @@ func (tx *Tx) SettlementMembers(settlementID int) ([]SettlementMember, error) {
 	return members, err
 }
 
+// ActiveSettlementMembers returns all players in settlementID who acted after
+// since, ordered by name (case-insensitive).
+// Coffee: queries/all_active_members.coffee
+func (tx *Tx) ActiveSettlementMembers(settlementID int, since time.Time) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND settlement_id = ? AND last_action > ? ORDER BY name COLLATE NOCASE, id",
+		settlementID, unix(since),
+	)
+}
+
 // JoinSettlement adds characterID to settlementID and updates characters.
 // Coffee: commands/join_settlement.coffee
 func (tx *Tx) JoinSettlement(settlementID, characterID int, provisional bool, now time.Time) error {

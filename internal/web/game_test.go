@@ -328,6 +328,7 @@ func TestAll75ChatMessageTemplatesRender(t *testing.T) {
 		{"drop", "drop", "", "", 1, game.MessagePayload{Item: "stick", Quantity: 2}, "You drop 2x stick"},
 		{"drowning", "drowning", "", "", 0, game.MessagePayload{Damage: 5, Kill: true}, "you drown"},
 		{"election", "election", "", "", 0, game.MessagePayload{WinnerSlug: "alice", WinnerName: "Alice", LoserSlug: "bob", LoserName: "Bob", LeaderTitle: "Chief", SettlementSlug: "oak", SettlementName: "Oak"}, "become Chief of"},
+		{"election_vacant", "election", "", "", 0, game.MessagePayload{WinnerSlug: "alice", WinnerName: "Alice", LeaderTitle: "Chief", SettlementSlug: "oak", SettlementName: "Oak"}, "has been elected to become Chief of"},
 		{"evicted", "evicted", "", "", 2, game.MessagePayload{SettlementSlug: "oak", SettlementName: "Oak"}, "You have been kicked out of"},
 		{"evicted_settlement", "evicted_settlement", "", "", 2, game.MessagePayload{TargetSlug: "carl", TargetName: "Carl", SettlementSlug: "oak", SettlementName: "Oak"}, "has been kicked out of"},
 		{"fed", "fed", "", "", 2, game.MessagePayload{Item: "bread"}, "fed <b>you</b> flatbread"},

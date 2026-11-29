@@ -6,6 +6,7 @@
 //	sjantolin -env <environment> [serve [-addr host:port] [-db path] [-trust-proxy]]
 //	sjantolin -env <environment> initdb [-db path]
 //	sjantolin -env <environment> bootstrap [-db path] [-map name-or-file] [-admin name] [-email addr] [-password pw]
+//	sjantolin -env <environment> tick [-db path] <ap|hourly|day>
 //	sjantolin version
 package main
 
@@ -61,6 +62,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stderr, "  serve      run the web server (the default)")
 		fmt.Fprintln(stderr, "  initdb     create the database tables")
 		fmt.Fprintln(stderr, "  bootstrap  load the world map and create the initial developer account")
+		fmt.Fprintln(stderr, "  tick       run one tick group (ap, hourly, or day)")
 		fmt.Fprintln(stderr, "  version    print the version")
 		fmt.Fprintln(stderr, "\nflags:")
 		global.PrintDefaults()
@@ -97,6 +99,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("-env %q: %w", *env, err)
 		}
 		return bootstrap(ctx, rest, stdout, stderr)
+	case "tick":
+		if err := dotenv.Load(*env); err != nil {
+			return fmt.Errorf("-env %q: %w", *env, err)
+		}
+		return runTick(ctx, rest, stdout, stderr)
 	default:
 		return fmt.Errorf("%q: %w", command, ErrUnknownCommand)
 	}
@@ -232,7 +239,60 @@ func bootstrap(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	return err
 }
 
-// serve starts the HTTP server and stops it cleanly when ctx is cancelled.
+// runTick runs one periodic tick group (ap, hourly, or day) on demand.
+// Coffee: bin/tick_ap/_tick, bin/tick_hourly/_tick, bin/tick_day/_tick
+func runTick(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	var db string
+	fs := flag.NewFlagSet("sjantolin tick", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dbFlag(fs, &db)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return fmt.Errorf("tick: expected one tick group (ap, hourly, or day)")
+	}
+	group := fs.Arg(0)
+	if _, err := game.TickBoundary(group, time.Now()); err != nil {
+		return fmt.Errorf("tick: %w", err)
+	}
+
+	d, err := data.Load()
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(db)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = st.Close() }()
+	if err := st.InitSchema(ctx); err != nil {
+		return err
+	}
+
+	clock := game.ForcedSeasonClock(os.Getenv("SJANTOLIN_FORCE_SEASON"))
+	rep, err := game.RunTick(ctx, st, d, clock(), game.NewRandomRand(), group)
+	if err != nil {
+		return err
+	}
+
+	switch group {
+	case game.TickAP:
+		_, err = fmt.Fprintf(stdout, "tick ap: ap_recovered=%d creatures_moved=%d\n",
+			rep.APRecovered, rep.CreaturesMoved)
+	case game.TickHourly:
+		_, err = fmt.Fprintf(stdout, "tick hourly: members_promoted=%d campfires_diminished=%d campfires_destroyed=%d players_drowned=%d\n",
+			rep.MembersPromoted, rep.CampfiresDiminished, rep.CampfiresDestroyed, rep.PlayersDrowned)
+	case game.TickDay:
+		_, err = fmt.Fprintf(stdout, "tick day: elections_changed=%d fields_grown=%d creatures_spawned=%d tiles_grown=%d food_rotted=%d storm_hits=%d storm_destroyed=%d items_decayed=%d auto_ate=%d hungered=%d\n",
+			rep.ElectionsChanged, rep.FieldsGrown, rep.CreaturesSpawned, rep.TilesGrown,
+			rep.FoodRotted, rep.StormBuildingsHit, rep.StormBuildingsDestroyed,
+			rep.ItemsDecayed, rep.PlayersAutoAte, rep.PlayersHungered)
+	}
+	return err
+}
+
+// serve starts the HTTP server and tick scheduler, stopping both cleanly when ctx is cancelled.
 func serve(ctx context.Context, env string, args []string, stderr io.Writer) error {
 	cfg, err := parseServeFlags(args, stderr)
 	if err != nil {
@@ -252,11 +312,12 @@ func serve(ctx context.Context, env string, args []string, stderr io.Writer) err
 		return err
 	}
 
+	rng := game.NewRandomRand()
 	handler, err := web.NewHandler(web.Config{
 		Store:      st,
 		Data:       d,
 		Clock:      game.ForcedSeasonClock(os.Getenv("SJANTOLIN_FORCE_SEASON")),
-		Rand:       game.NewRandomRand(),
+		Rand:       rng,
 		TrustProxy: cfg.trustProxy,
 	})
 	if err != nil {
@@ -267,6 +328,20 @@ func serve(ctx context.Context, env string, args []string, stderr io.Writer) err
 	if err != nil {
 		return err
 	}
+
+	schedCtx, stopSched := context.WithCancel(ctx)
+	schedDone := make(chan struct{})
+	sched := game.NewScheduler(st, d, nil, rng, func(format string, args ...any) {
+		fmt.Fprintf(stderr, "sjantolin: "+format+"\n", args...)
+	})
+	go func() {
+		defer close(schedDone)
+		_ = sched.Run(schedCtx)
+	}()
+	defer func() {
+		stopSched()
+		<-schedDone
+	}()
 
 	srv := &http.Server{
 		Handler:           handler,

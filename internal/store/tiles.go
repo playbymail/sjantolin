@@ -246,3 +246,85 @@ func (tx *Tx) TileItems(x, y, z int) ([]ItemStack, error) {
 		}, x, y, z)
 	return items, err
 }
+
+// TilesWithBuilding returns all tiles that currently have building, ordered by z, y, x.
+// Coffee: bin/tick_hourly/diminish_campfires
+func (tx *Tx) TilesWithBuilding(building string) ([]*Tile, error) {
+	var list []*Tile
+	err := tx.query("SELECT "+tileColumns+" FROM tiles WHERE building = ? ORDER BY z, y, x",
+		func(stmt *sqlite.Stmt) error {
+			list = append(list, scanTile(stmt))
+			return nil
+		}, building)
+	return list, err
+}
+
+// ExteriorTilesWithBuildings returns all z=0 tiles that have any building, ordered by y, x.
+// Coffee: bin/tick_day/storms
+func (tx *Tx) ExteriorTilesWithBuildings() ([]*Tile, error) {
+	var list []*Tile
+	err := tx.query("SELECT "+tileColumns+" FROM tiles WHERE z = 0 AND building != '' ORDER BY y, x",
+		func(stmt *sqlite.Stmt) error {
+			list = append(list, scanTile(stmt))
+			return nil
+		})
+	return list, err
+}
+
+// TilesByRegionZ returns all tiles in region on floor z, ordered by y, x.
+// Coffee: bin/tick_day/spawn_creatures
+func (tx *Tx) TilesByRegionZ(region string, z int) ([]*Tile, error) {
+	var list []*Tile
+	err := tx.query("SELECT "+tileColumns+" FROM tiles WHERE region = ? AND z = ? ORDER BY y, x",
+		func(stmt *sqlite.Stmt) error {
+			list = append(list, scanTile(stmt))
+			return nil
+		}, region, z)
+	return list, err
+}
+
+// GrowingFields returns all field tiles with hp strictly between minHP and maxHP, ordered by z, y, x.
+// Coffee: bin/tick_day/grow_fields
+func (tx *Tx) GrowingFields(minHP, maxHP int) ([]*Tile, error) {
+	var list []*Tile
+	err := tx.query("SELECT "+tileColumns+" FROM tiles WHERE building = 'field' AND hp > ? AND hp < ? ORDER BY z, y, x",
+		func(stmt *sqlite.Stmt) error {
+			list = append(list, scanTile(stmt))
+			return nil
+		}, minHP, maxHP)
+	return list, err
+}
+
+// DecayTileOveruse reduces overuse_tenths by deltaTenths (clamped >= 0) on all overused tiles.
+// Coffee: bin/tick_day/grow_fields
+func (tx *Tx) DecayTileOveruse(deltaTenths int) error {
+	return tx.exec("UPDATE tiles SET overuse_tenths = MAX(0, overuse_tenths - ?) WHERE overuse_tenths > 0", deltaTenths)
+}
+
+// ClearAllTilesWatered unmarks all watered tiles.
+// Coffee: bin/tick_day/grow_fields
+func (tx *Tx) ClearAllTilesWatered() error {
+	return tx.exec("UPDATE tiles SET watered = 0 WHERE watered != 0")
+}
+
+// ResetAllTileSearches resets the daily search counter to 0 on all tiles.
+// Coffee: bin/tick_day/restore_search_odds
+func (tx *Tx) ResetAllTileSearches() error {
+	return tx.exec("UPDATE tiles SET searches = 0 WHERE searches != 0")
+}
+
+// TilesWithItems returns all tiles that currently hold at least one item stack, ordered by z, y, x.
+// Coffee: bin/tick_day/rot_food, bin/tick_day/decay_dropped_items
+func (tx *Tx) TilesWithItems() ([]*Tile, error) {
+	var list []*Tile
+	err := tx.query(`SELECT DISTINCT t.x, t.y, t.z, t.terrain, t.region, t.building, t.hp, t.hq,
+			t.writing, t.searches, t.overuse_tenths, t.watered, t.settlement_id
+		FROM tiles t
+		JOIN tile_items ti ON ti.x = t.x AND ti.y = t.y AND ti.z = t.z
+		ORDER BY t.z, t.y, t.x`,
+		func(stmt *sqlite.Stmt) error {
+			list = append(list, scanTile(stmt))
+			return nil
+		})
+	return list, err
+}

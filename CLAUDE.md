@@ -20,18 +20,20 @@ Current status:
 - **Phase 3 (Accounts, sessions, and website pages):** Done (embedded release notes and SotG Markdown rendered via `goldmark`, account registration/authorization in `internal/game`, server-side sessions, per-IP rate limiting, `track_hits`, `http.CrossOriginProtection`, and `/`, `/login`, `/logout`, `/register`, `/reset-password`, `/updates`, `/faq`, `/discord`, `/sotg/2015-07-17` handlers and templates).
 - **Phase 4 (Read-only game view):** Done (`internal/game` weight/encumbrance/recovery/movement-cost/recipe/action calculations, typed `MessagePayload`, `LoadGameView`, `internal/store` rect/dazed/revivable/broadcast queries, and `GET /game` + banned/dazed/exterior/interior templates with all 75 chat/event message templates).
 - **Phase 5 (Actions, movement, chat, and skills):** Done (all 25 game actions, 8-direction + enter/exit movement, `/game/chat` GET/POST with all 6 chat volumes, `/game/settle` GET/POST, `/game/skills` GET + buy/sell, per-character move/action/attack-building cooldowns, and unit + handler tests).
-- **Phases 6–8:** Planned in `PORTING.md` section 6. The original CoffeeScript source remains in the repository until cutover (Phase 8).
+- **Phase 6 (Ticks and scheduler):** Done (all 14 active tick jobs across `ap`, `hourly`, and `day` in `internal/game/ticks.go`, UTC wall-clock `game.Scheduler` with fresh-DB seeding and at-most-once downtime catch-up wired into `serve`, `sjantolin tick <ap|hourly|day>` CLI subcommand, and deterministic fixed-clock/seeded tick, scheduler, store, and CLI tests).
+- **Phases 7–8:** Planned in `PORTING.md` section 6. The original CoffeeScript source remains in the repository until cutover (Phase 8).
 
 ## Commands
 
 ```sh
 go vet ./...
 go test ./...
-go test ./internal/dotenv -run TestName      # a single test
-go run ./cmd/sjantolin version               # print version (needs no -env)
-go run ./cmd/sjantolin -env agent initdb     # create database tables; safe to repeat
-go run ./cmd/sjantolin -env agent bootstrap  # load shintolin.tsv and create admin Ecce
-go run ./cmd/sjantolin -env agent            # serve; always -env agent
+go test ./internal/dotenv -run TestName          # a single test
+go run ./cmd/sjantolin version                   # print version (needs no -env)
+go run ./cmd/sjantolin -env agent initdb         # create database tables; safe to repeat
+go run ./cmd/sjantolin -env agent bootstrap      # load shintolin.tsv and create admin Ecce
+go run ./cmd/sjantolin -env agent tick ap        # run one tick group (ap, hourly, or day)
+go run ./cmd/sjantolin -env agent                # serve; always -env agent
 ```
 
 Both `go vet ./...` and `go test ./...` must pass before committing any change to Go code, `go.mod` or `go.sum`, and such a commit must also bump `version.go`.

@@ -18,12 +18,20 @@ func SendMessage(tx *store.Tx, rng *Rand, now time.Time, msgType string, sender 
 }
 
 // SendMessageAll sends a shared-tx message to every player ID in recipientIDs
-// not listed in blacklistIDs. Creatures are never sent messages.
+// not listed in blacklistIDs. Creatures are never sent messages. A nil sender
+// sends an environmental/system message with an empty sender.
 //
 // Coffee: commands/send_message_all.coffee
 func SendMessageAll(tx *store.Tx, rng *Rand, now time.Time, msgType string, sender *store.Character, recipientIDs []int, blacklistIDs []int, volume, text string, payload MessagePayload) error {
-	if len(recipientIDs) == 0 || sender == nil {
+	if len(recipientIDs) == 0 {
 		return nil
+	}
+	var senderID int
+	var senderName, senderSlug string
+	if sender != nil {
+		senderID = sender.ID
+		senderName = sender.Name
+		senderSlug = sender.Slug
 	}
 	payloadJSON, err := EncodeMessagePayload(payload)
 	if err != nil {
@@ -40,9 +48,9 @@ func SendMessageAll(tx *store.Tx, rng *Rand, now time.Time, msgType string, send
 		if _, err := tx.InsertMessage(store.ChatMessage{
 			Tx:          txID,
 			Type:        msgType,
-			SenderID:    sender.ID,
-			SenderName:  sender.Name,
-			SenderSlug:  sender.Slug,
+			SenderID:    senderID,
+			SenderName:  senderName,
+			SenderSlug:  senderSlug,
 			RecipientID: rid,
 			Volume:      volume,
 			Text:        text,

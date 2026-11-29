@@ -295,6 +295,54 @@ func (tx *Tx) AllCreatures() ([]*Character, error) {
 	return tx.manyCharacters("SELECT " + characterColumns + " FROM characters WHERE is_creature = 1 ORDER BY id")
 }
 
+// PlayersBelowAP returns all non-creature players with ap_milli < maxAPMilli, ordered by ID.
+// Coffee: bin/tick_ap/recover_ap
+func (tx *Tx) PlayersBelowAP(maxAPMilli int) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND ap_milli < ? ORDER BY id",
+		maxAPMilli,
+	)
+}
+
+// LivingPlayers returns all non-creature players with hp > 0, ordered by ID.
+// Coffee: bin/tick_hourly/drown
+func (tx *Tx) LivingPlayers() ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT " + characterColumns + " FROM characters WHERE is_creature = 0 AND hp > 0 ORDER BY id",
+	)
+}
+
+// ActiveLivingPlayers returns all non-creature players with hp > 0 who acted
+// after since, ordered by ID.
+// Coffee: bin/tick_day/hunger
+func (tx *Tx) ActiveLivingPlayers(since time.Time) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND hp > 0 AND last_action > ? ORDER BY id",
+		unix(since),
+	)
+}
+
+// ProvisionalMembersJoinedBy returns all provisional settlement players who
+// joined at or before cutoff, ordered by ID.
+// Coffee: bin/tick_hourly/check_settlement_membership
+func (tx *Tx) ProvisionalMembersJoinedBy(cutoff time.Time) ([]*Character, error) {
+	return tx.manyCharacters(
+		`SELECT `+characterColumns+` FROM characters
+		WHERE is_creature = 0 AND settlement_id IS NOT NULL AND settlement_provisional = 1 AND settlement_joined <= ?
+		ORDER BY id`,
+		unix(cutoff),
+	)
+}
+
+// ApplyHungerLoss subtracts hungerLost, hpLost, and hpMaxLost from a character.
+// Coffee: bin/tick_day/hunger
+func (tx *Tx) ApplyHungerLoss(id, hungerLost, hpLost, hpMaxLost int) error {
+	return tx.exec(
+		"UPDATE characters SET hunger = hunger - ?, hp = hp - ?, hp_max = hp_max - ? WHERE id = ?",
+		hungerLost, hpLost, hpMaxLost, id,
+	)
+}
+
 // UpdateCharacterPos moves a character to (x, y, z).
 // Coffee: commands/teleport.coffee
 func (tx *Tx) UpdateCharacterPos(id, x, y, z int) error {
