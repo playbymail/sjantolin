@@ -103,6 +103,33 @@ func (tx *Tx) CountTiles() (int, error) {
 	return int(n), err
 }
 
+// CountNonDefaultTiles returns the number of exterior (z=0) tiles whose terrain
+// differs from defaultTerrain.
+// Coffee: queries/get_random_tile.coffee
+func (tx *Tx) CountNonDefaultTiles(defaultTerrain string) (int, error) {
+	n, _, err := tx.queryInt64("SELECT COUNT(*) FROM tiles WHERE z = 0 AND terrain != ?", defaultTerrain)
+	return int(n), err
+}
+
+// NonDefaultTileAtOffset returns the exterior (z=0) non-default tile at offset
+// (0-based, ordered by y then x), or ErrNotFound.
+// Coffee: queries/get_random_tile.coffee
+func (tx *Tx) NonDefaultTileAtOffset(defaultTerrain string, offset int) (*Tile, error) {
+	var t *Tile
+	err := tx.query("SELECT "+tileColumns+" FROM tiles WHERE z = 0 AND terrain != ? ORDER BY y, x LIMIT 1 OFFSET ?",
+		func(stmt *sqlite.Stmt) error {
+			t = scanTile(stmt)
+			return nil
+		}, defaultTerrain, offset)
+	if err != nil {
+		return nil, err
+	}
+	if t == nil {
+		return nil, fmt.Errorf("tile offset %d: %w", offset, ErrNotFound)
+	}
+	return t, nil
+}
+
 // SetTileBuilding sets the building, HP, and HQ flag on a tile.
 // Coffee: commands/create_building.coffee
 func (tx *Tx) SetTileBuilding(x, y, z int, building string, hp int, hq bool) error {

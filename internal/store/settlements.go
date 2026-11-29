@@ -159,15 +159,32 @@ func (tx *Tx) SettlementBySlug(slug string) (*Settlement, error) {
 	return tx.oneSettlement("SELECT "+settlementColumns+" FROM settlements WHERE slug = ?", slug)
 }
 
-// AllSettlements returns all settlements ordered by ID.
+// AllSettlements returns all settlements ordered by name.
 // Coffee: queries/all_settlements.coffee
 func (tx *Tx) AllSettlements() ([]*Settlement, error) {
 	var list []*Settlement
-	err := tx.query("SELECT "+settlementColumns+" FROM settlements ORDER BY id", func(stmt *sqlite.Stmt) error {
+	err := tx.query("SELECT "+settlementColumns+" FROM settlements ORDER BY name COLLATE NOCASE, id", func(stmt *sqlite.Stmt) error {
 		list = append(list, scanSettlement(stmt))
 		return nil
 	})
 	return list, err
+}
+
+// SettlementMemberCounts returns the member count for each settlement that has
+// at least one member.
+func (tx *Tx) SettlementMemberCounts() (map[int]int, error) {
+	counts := make(map[int]int)
+	err := tx.query(`SELECT settlement_id, COUNT(*) FROM settlement_members GROUP BY settlement_id`,
+		func(stmt *sqlite.Stmt) error {
+			counts[stmt.ColumnInt(0)] = stmt.ColumnInt(1)
+			return nil
+		})
+	return counts, err
+}
+
+// SetSettlementOpen marks a settlement open or closed to new registrations.
+func (tx *Tx) SetSettlementOpen(settlementID int, open bool) error {
+	return tx.exec("UPDATE settlements SET open = ? WHERE id = ?", boolInt(open), settlementID)
 }
 
 // SettlementMembers returns all members of settlementID ordered by join date then character ID.

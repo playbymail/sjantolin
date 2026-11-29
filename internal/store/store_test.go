@@ -312,3 +312,92 @@ func TestTilesSettlementsMessagesSessionsHitsTicks(t *testing.T) {
 		t.Fatalf("View: %v", err)
 	}
 }
+
+func TestActiveCountsYoungunsAndNonDefaultTiles(t *testing.T) {
+	st := openTestStore(t)
+	now := time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)
+	old := now.Add(-10 * 24 * time.Hour)
+	cutoff := now.Add(-5 * 24 * time.Hour)
+
+	err := st.Update(t.Context(), func(tx *store.Tx) error {
+		if err := tx.UpsertTile(0, 0, 0, "sea_deep", ""); err != nil {
+			return err
+		}
+		if err := tx.UpsertTile(1, 0, 0, "grassland_1", "westwood"); err != nil {
+			return err
+		}
+		if err := tx.UpsertTile(2, 0, 0, "forest_1", "westwood"); err != nil {
+			return err
+		}
+
+		// Active player
+		if _, err := tx.CreateCharacter(store.NewCharacter{
+			Slug: "alice", Name: "Alice", Email: "alice@example.com", Now: now.Add(-time.Hour),
+		}); err != nil {
+			return err
+		}
+		// Newest active player
+		if _, err := tx.CreateCharacter(store.NewCharacter{
+			Slug: "bob", Name: "Bob", Email: "bob@example.com", Now: now,
+		}); err != nil {
+			return err
+		}
+		// Banned active player (excluded from CountActivePlayers)
+		bannedID, err := tx.CreateCharacter(store.NewCharacter{
+			Slug: "cheater", Name: "Cheater", Email: "cheater@example.com", Now: now,
+		})
+		if err != nil {
+			return err
+		}
+		if err := tx.SetCharacterBanned(bannedID, true); err != nil {
+			return err
+		}
+		// Inactive player (last_action > 5 days ago)
+		if _, err := tx.CreateCharacter(store.NewCharacter{
+			Slug: "oldtimer", Name: "Oldtimer", Email: "old@example.com", Now: old,
+		}); err != nil {
+			return err
+		}
+
+		sID, err := tx.CreateSettlement(store.NewSettlement{
+			Slug: "haven", Name: "Haven", X: 1, Y: 0, Region: "westwood", FounderID: bannedID, Now: now,
+		})
+		if err != nil {
+			return err
+		}
+		return tx.SetSettlementOpen(sID, true)
+	})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	err = st.View(t.Context(), func(tx *store.Tx) error {
+		active, err := tx.CountActivePlayers(cutoff)
+		if err != nil || active != 2 {
+			t.Errorf("CountActivePlayers = %d, %v; want 2, nil", active, err)
+		}
+		younguns, err := tx.NewestActivePlayers(cutoff, 2)
+		if err != nil || len(younguns) != 2 {
+			t.Fatalf("NewestActivePlayers = %d, %v; want 2", len(younguns), err)
+		}
+		if younguns[0].Slug != "cheater" || younguns[1].Slug != "bob" {
+			t.Errorf("younguns order = [%s, %s], want [cheater, bob]", younguns[0].Slug, younguns[1].Slug)
+		}
+		counts, err := tx.SettlementMemberCounts()
+		if err != nil || len(counts) != 1 {
+			t.Errorf("SettlementMemberCounts = %+v, %v", counts, err)
+		}
+		nonDefCount, err := tx.CountNonDefaultTiles("sea_deep")
+		if err != nil || nonDefCount != 2 {
+			t.Errorf("CountNonDefaultTiles = %d, %v; want 2", nonDefCount, err)
+		}
+		tile, err := tx.NonDefaultTileAtOffset("sea_deep", 1)
+		if err != nil || tile.X != 2 || tile.Terrain != "forest_1" {
+			t.Errorf("NonDefaultTileAtOffset(1) = %+v, %v; want (2,0) forest_1", tile, err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("View: %v", err)
+	}
+}

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shintolin - Explore. Settle. Trade. Conquer.</title>
+  <link rel="stylesheet" type="text/css" href="/bootstrap-3.3.5-dist/css/bootstrap.min.css">
+  <link rel="stylesheet" type="text/css" href="/bootstrap-3.3.5-dist/css/bootstrap-theme.min.css">
+  <link rel="stylesheet" type="text/css" href="/css/default.css">
+  <link rel="stylesheet" type="text/css" href="/css/apps/website.css">
+</head>
+<body id="home">
+
+  <div class="jumbotron">
+    <div class="container">
+      <div class="row">
+        <div class="col-xs-9">
+          <div class="logo pull-left hidden-xs">
+            <img alt="Shintolin logo" src="/images/cave_artthumb.png">
+          </div>
+          <h1>Shintolin</h1>
+          <p class="tagline hidden-xs">Explore. Settle. Trade. Conquer.</p>
+        </div>
+        <div class="col-xs-3 hidden-xs hidden-sm">
+          <div class="login-button text-right">
+            {{- if .CurrentCharacter}}
+            <a class="btn btn-default" href="/game">Play as {{.CurrentCharacter.Name}}</a>
+            <form method="POST" action="/logout" style="display:inline">
+              <button class="btn btn-default" type="submit">Logout</button>
+            </form>
+            {{- else}}
+            <a class="btn btn-default" href="/login">Login</a>
+            {{- end}}
+          </div>
+          <div class="stats hidden-xs hidden-sm">
+            <div>
+              <table>
+                <tr>
+                  <td><label><a href="/rankings/frags">Active Players</a></label></td>
+                  <td><span>{{.ActiveCharacterCount}}</span></td>
+                </tr>
+                <tr>
+                  <td><label><a href="/rankings/bigtowns">Settlements</a></label></td>
+                  <td><span>{{.SettlementCount}}</span></td>
+                </tr>
+                <tr>
+                  <td><label>Map Size</label></td>
+                  <td><span>{{.SquareCount}}</span></td>
+                </tr>
+                {{- if .NewestPlayer}}
+                <tr>
+                  <td><label><a href="/rankings/younguns">Newest Player</a></label></td>
+                  <td><a href="/profile/{{.NewestPlayer.Slug}}">{{.NewestPlayer.Name}}</a></td>
+                </tr>
+                {{- end}}
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="row hidden-md hidden-lg">
+        <div class="col-xs-12">
+          <div class="login-button text-center">
+            {{- if .CurrentCharacter}}
+            <a class="btn btn-default" href="/game">Play as {{.CurrentCharacter.Name}}</a>
+            <form method="POST" action="/logout" style="display:inline">
+              <button class="btn btn-default" type="submit">Logout</button>
+            </form>
+            {{- else}}
+            <a class="btn btn-default" href="/login">Login</a>
+            {{- end}}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="row">
+      <div class="col-sm-7">
+        <div class="marketing">
+          <p><strong>Hunt, or farm. Fight, or heal. Build, or conquer. Join fellow players in a free, persistent browser-based world.</strong></p>
+          <p class="hidden-xs">Humanity has wandered the world of Shintolin for millenia, hunting and gathering to survive. But some grow tired of the nomadic life, and are beginning to settle down. Forests make way for farmland, villages grow into towns and cities, and civilisations seek wealth, power, and glory.</p>
+          <ul class="hidden-xs">
+            <li>Work with other players to build a village, or try and survive the dangers of the wilderness</li>
+            <li>Find your fortune through farming, crafting, or trading</li>
+            <li>Explore a dynamic world, where every item, building and town is player-created</li>
+            <li>Shape the landscape, and write your own chapter in the history of Shintolin</li>
+          </ul>
+
+          <div class="screenshots text-center hidden-xs">
+            <ul>
+              <li><a href="/images/screenshot_full.png"><img src="/images/screenshot_thumbnail.png" alt="Shintolin gameplay screenshot"></a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-sm-5">
+        <div class="well register">
+          <h2>Create Your Character</h2>
+          <p><a href="/login">Already have a character? Log in here.</a></p>
+
+          {{- if eq .Message "too_long"}}
+          <div class="alert alert-danger">Username or password too long</div>
+          {{- else if eq .Message "too_short"}}
+          <div class="alert alert-danger">Username or password too short</div>
+          {{- else if eq .Message "name_taken"}}
+          <div class="alert alert-danger">Username is already taken</div>
+          {{- else if eq .Message "email_taken"}}
+          <div class="alert alert-danger">E-mail is already in use</div>
+          {{- else if eq .Message "pw_not_match"}}
+          <div class="alert alert-danger">Passwords do not match</div>
+          {{- else if eq .Message "invalid_name"}}
+          <div class="alert alert-danger">Invalid username</div>
+          {{- else if eq .Message "no_email"}}
+          <div class="alert alert-danger">Enter a valid email address</div>
+          {{- else if eq .Message "settlement_closed"}}
+          <div class="alert alert-danger">That settlement is not accepting new players</div>
+          {{- else if eq .Message "settlement_destroyed"}}
+          <div class="alert alert-danger">That settlement has been destroyed</div>
+          {{- else if eq .Message "no_spawn_tile"}}
+          <div class="alert alert-danger">No spawnable world tile is available right now</div>
+          {{- end}}
+
+          <form method="POST" action="/register">
+            <div class="form-group">
+              <label for="email">Email Address</label>
+              <input class="form-control" id="email" type="email" name="email" maxlength="255" autofocus>
+            </div>
+            <div class="form-group">
+              <label for="password">Password</label>
+              <input class="form-control" id="password" type="password" name="password" maxlength="64">
+            </div>
+            <div class="form-group">
+              <label for="password_2">Re-enter Password</label>
+              <input class="form-control" id="password_2" type="password" name="password_2" maxlength="64">
+            </div>
+            <div class="form-group">
+              <label for="username">Character Name</label>
+              <input class="form-control" id="username" type="text" name="username" maxlength="16">
+            </div>
+            {{- if .Settlements}}
+            <div class="form-group">
+              <label for="settlement">Starting Settlement</label>
+              <select class="form-control" id="settlement" name="settlement">
+                <option value="">None (Wanderer)</option>
+                {{- range .Settlements}}
+                <option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>
+                {{- end}}
+              </select>
+            </div>
+            {{- end}}
+            <div class="buttons text-center">
+              <button class="btn btn-default" type="submit">Play Now!</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {{- if .LatestReleaseNote}}
+  <div class="jumbotron">
+    <div class="container">
+      <div class="row">
+        <div class="col-xs-12">
+          <div class="release-notes">
+            <h2><span>Recently Released!</span></h2>
+            <h3><a href="/updates#{{.LatestReleaseNote.Anchor}}">{{.LatestReleaseNote.FormattedDate}}</a></h3>
+            <div class="note">
+              {{.LatestReleaseNote.HTML}}
+            </div>
+            <p class="text-center"><a class="btn btn-default" href="/updates">Read Older Release Notes</a></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {{- end}}
+
+  <div class="container">
+    <div class="row">
+      <div class="col-xs-12">
+        <p class="server-time text-center">
+          <label>Server Time:</label>
+          <span>{{.ServerTime}}</span>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/lib/jquery-2.1.4.min.js"></script>
+  <script src="/bootstrap-3.3.5-dist/js/bootstrap.min.js"></script>
+</body>
+</html>

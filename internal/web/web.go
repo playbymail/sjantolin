@@ -6,10 +6,17 @@ package web
 
 import (
 	"embed"
+	"fmt"
+	"html/template"
 	"io/fs"
 	"net/http"
 	"path"
 	"strings"
+	"time"
+
+	"github.com/playbymail/sjantolin/internal/data"
+	"github.com/playbymail/sjantolin/internal/game"
+	"github.com/playbymail/sjantolin/internal/store"
 )
 
 // static holds the compiled CSS and public assets originally served by Express
@@ -20,10 +27,42 @@ var static embed.FS
 
 // Config holds what the HTTP handlers need.
 type Config struct {
+	Store *store.Store
+	Data  *data.Data
+	Clock func() time.Time
+	Rand  *game.Rand
+
 	// TrustProxy makes the server take the client's address and scheme from
 	// X-Forwarded-For and X-Forwarded-Proto. Set it only behind a reverse
 	// proxy that sets them, or any client can spoof them.
 	TrustProxy bool
+
+	// BcryptCost overrides the bcrypt cost for new registrations.
+	// Zero uses bcrypt.DefaultCost; tests may set bcrypt.MinCost.
+	BcryptCost int
+
+	// LoginRateLimit and RegisterRateLimit override the default per-IP
+	// sliding-window rate limits (10/15m for login, 5/15m for register).
+	LoginRateLimit    RateLimitConfig
+	RegisterRateLimit RateLimitConfig
+}
+
+type server struct {
+	store           *store.Store
+	data            *data.Data
+	clock           func() time.Time
+	rng             *game.Rand
+	trustProxy      bool
+	bcryptCost      int
+	templates       *templateSet
+	releaseNotes    []renderedReleaseNote
+	sotgHTML        template.HTML
+	loginLimiter    *rateLimiter
+	registerLimiter *rateLimiter
+}
+
+func loadRawReleaseNotes() ([]data.ReleaseNote, error) {
+	return data.LoadReleaseNotes()
 }
 
 // NewHandler returns the HTTP handler for the site.
@@ -35,7 +74,51 @@ type Config struct {
 // Coffee: apps/website/app.coffee
 // Coffee: apps/game/app.coffee
 // Coffee: apps/manage/app.coffee
-func NewHandler(_ Config) (http.Handler, error) {
+func NewHandler(cfg Config) (http.Handler, error) {
+	d := cfg.Data
+	if d == nil {
+		var err error
+		d, err = data.Load()
+		if err != nil {
+			return nil, fmt.Errorf("load static data: %w", err)
+		}
+	}
+	clock := cfg.Clock
+	if clock == nil {
+		clock = func() time.Time { return time.Now().UTC() }
+	}
+	rng := cfg.Rand
+	if rng == nil {
+		rng = game.NewRandomRand()
+	}
+
+	templates, err := loadTemplates()
+	if err != nil {
+		return nil, err
+	}
+	releaseNotes, err := renderAllReleaseNotes()
+	if err != nil {
+		return nil, err
+	}
+	sotgHTML, err := RenderMarkdown(data.SotG20150717())
+	if err != nil {
+		return nil, fmt.Errorf("render sotg: %w", err)
+	}
+
+	srv := &server{
+		store:           cfg.Store,
+		data:            d,
+		clock:           clock,
+		rng:             rng,
+		trustProxy:      cfg.TrustProxy,
+		bcryptCost:      cfg.BcryptCost,
+		templates:       templates,
+		releaseNotes:    releaseNotes,
+		sotgHTML:        sotgHTML,
+		loginLimiter:    newRateLimiter(defaultRateLimit(cfg.LoginRateLimit, 10, 15*time.Minute), clock),
+		registerLimiter: newRateLimiter(defaultRateLimit(cfg.RegisterRateLimit, 5, 15*time.Minute), clock),
+	}
+
 	files, err := fs.Sub(static, "static")
 	if err != nil {
 		return nil, err
@@ -44,6 +127,22 @@ func NewHandler(_ Config) (http.Handler, error) {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
+
+	// Website pages & accounts (apps/website/routes/).
+	mux.HandleFunc("GET /{$}", srv.handleHome)
+	mux.HandleFunc("GET /updates", srv.handleUpdates)
+	mux.HandleFunc("GET /faq", srv.handleFAQ)
+	mux.HandleFunc("GET /discord", srv.handleDiscord)
+	mux.HandleFunc("GET /sotg/2015-07-17", srv.handleSotG)
+	mux.HandleFunc("GET /login", srv.handleLoginGet)
+	mux.HandleFunc("POST /login", srv.handleLoginPost)
+	mux.HandleFunc("GET /reset-password", srv.handleResetPassword)
+	mux.HandleFunc("POST /logout", srv.handleLogout)
+	mux.HandleFunc("POST /register", srv.handleRegister)
+
+	// Minimal auth-guarded game entry point (replaced with full game screen in Phase 4).
+	mux.HandleFunc("GET /game", srv.handleGameStub)
+	mux.HandleFunc("GET /game/", srv.handleGameStub)
 
 	// Website CSS (apps/website/app.coffee).
 	mux.Handle("GET /css/default.css", serveFixedFile(files, "css/default.css"))

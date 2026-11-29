@@ -17,7 +17,8 @@ Sjantolin (`github.com/playbymail/sjantolin`) is a fork of `github.com/JohnJuraz
 Current status:
 - **Phase 1 (Skeleton):** Done (`go.mod`, `version.go`, `internal/cerrs`, `internal/dotenv`, `internal/web` static/CSS assets, `cmd/sjantolin`).
 - **Phase 2 (Static data, schema, and store):** Done (`internal/data` with full cross-reference validation and embedded `shintolin.tsv`, `internal/store` SQLite schema and queries via `zombiezen.com/go/sqlite`, `internal/game` clock/RNG/coords/bootstrap, and `initdb` / `bootstrap` subcommands).
-- **Phases 3–8:** Planned in `PORTING.md` section 6. The original CoffeeScript source remains in the repository until cutover (Phase 8).
+- **Phase 3 (Accounts, sessions, and website pages):** Done (embedded release notes and SotG Markdown rendered via `goldmark`, account registration/authorization in `internal/game`, server-side sessions, per-IP rate limiting, `track_hits`, `http.CrossOriginProtection`, and `/`, `/login`, `/logout`, `/register`, `/reset-password`, `/updates`, `/faq`, `/discord`, `/sotg/2015-07-17` handlers and templates).
+- **Phases 4–8:** Planned in `PORTING.md` section 6. The original CoffeeScript source remains in the repository until cutover (Phase 8).
 
 ## Commands
 

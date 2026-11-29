@@ -239,7 +239,8 @@ func serve(ctx context.Context, env string, args []string, stderr io.Writer) err
 		return err
 	}
 
-	if _, err := data.Load(); err != nil {
+	d, err := data.Load()
+	if err != nil {
 		return err
 	}
 	st, err := store.Open(cfg.db)
@@ -252,6 +253,10 @@ func serve(ctx context.Context, env string, args []string, stderr io.Writer) err
 	}
 
 	handler, err := web.NewHandler(web.Config{
+		Store:      st,
+		Data:       d,
+		Clock:      game.ForcedSeasonClock(os.Getenv("SJANTOLIN_FORCE_SEASON")),
+		Rand:       game.NewRandomRand(),
 		TrustProxy: cfg.trustProxy,
 	})
 	if err != nil {

@@ -187,6 +187,13 @@ func TestServe(t *testing.T) {
 
 	for _, path := range []string{
 		"/healthz",
+		"/",
+		"/login",
+		"/reset-password",
+		"/updates",
+		"/faq",
+		"/discord",
+		"/sotg/2015-07-17",
 		"/css/default.css",
 		"/game/css/game2.css",
 		"/game/css/tiles.css",

@@ -88,7 +88,7 @@ Dependency direction: `store` depends on `cerrs`; `game` depends on `cerrs`, `da
 | `GET /login` | `GET /login` | none | Login form (`email` + `password`) |
 | `POST /login` | `POST /login` | none (rate-limited) | Bcrypt verification, creates server-side session |
 | `GET /reset-password` | `GET /reset-password` | none | Informational password reset page |
-| `GET /logout` | `POST /logout` (+ `GET /logout`? see 5.5) | session | Destroys server-side session, clears cookie |
+| `GET /logout` | `POST /logout` | session | Destroys server-side session, clears cookie |
 | `POST /register` | `POST /register` | none (rate-limited) | Validates name/email/password, creates character, spawns at open settlement or random spawnable tile, logs in |
 | `GET /profile/:slug` | `GET /profile/{slug}` | view: none | Character profile, Markdown bio, badges, settlement, hits (dev only) |
 | `POST /profile/:slug` | `POST /profile/{slug}` | owner or dev | Updates bio, image URL, title badge, email, password |
@@ -220,7 +220,7 @@ Each phase ends with passing `go vet ./...` and `go test ./...`, a version bump 
 2. **Static data, schema, and store.** *(Done.)*
    Port `data/` (badges, buildings, creatures, items, regions, skills, skill tree, terrains) + cross-reference validator, `internal/store` SQLite schema (`schema.sql`) and CRUD/query methods, `initdb` and `bootstrap` subcommands (loading `shintolin.tsv`), and `time.js` calendar + `coords_in_circle_around` geometry tests.
    *Done when:* all static data validates, recipe tests pass, store tests pass against temporary/in-memory SQLite, and `bootstrap` populates a playable world.
-3. **Accounts, sessions, and website pages.**
+3. **Accounts, sessions, and website pages.** *(Done.)*
    Website layout, `/`, `/login`, `/logout`, `/register`, `/reset-password`, `/updates` (release notes), `/faq`, `/discord`, `/sotg/2015-07-17`, rate limiting, `track_hits`, `http.CrossOriginProtection`.
    *Done when:* a player can register, log in, log out, and browse all public website pages.
 4. **Read-only game view.**
@@ -257,6 +257,8 @@ Fix (bugs, crashes, security):
 - `apps/website/routes/profile.coffee` and `settlement.coffee` accept arbitrary URLs in `image_url` / `website_url`. Fixed: restrict to `http`/`https`.
 - Denormalized `tile.people` arrays in MongoDB could drift from `characters.(x,y,z)`. Fixed: derive tile occupants directly from indexed `characters(x, y, z)`.
 - `apps/website/routes/register.coffee` had optional Google reCAPTCHA. Dropped per decision 3; replaced with IP rate limiting.
+- `apps/website/routes/register.coffee` did not check `settlement.open` server-side when a `settlement` ID was POSTed. Fixed: `game.Register` rejects closed and destroyed settlements.
+- `apps/website/views/_page.pug` and `home.pug` embedded a legacy third-party `tag.getdrip.com` tracking script. Omitted in the Go templates.
 - `apps/game/routes/actions.coffee` and `move.coffee` track `last_action` / `last_move` rate limits in an unbounded process-local JS object keyed by character name. Fixed: clean, testable cooldown check with injected clock.
 - `data/buildings/shrine_fertility.coffee` repair recipe referenced `water_pot` and `stone_sickle` instead of `pot_water` and `sickle_stone`. Fixed in `internal/data/buildings.go` so recipe validation passes.
 - `data/map-backups/bootstrap.tsv` is an outdated map referencing pre-migration terrain `grassland` and archived region `midlands` (`data/regions-old/`), whereas `data/map-backups/shintolin.tsv` (4,466 tiles) matches all current terrains and regions. `internal/data` embeds `shintolin.tsv` and `bootstrap` defaults to it.

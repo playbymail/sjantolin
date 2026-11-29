@@ -417,11 +417,21 @@ func (tx *Tx) CountTotalPlayers() (int, error) {
 	return int(n), err
 }
 
-// CountActivePlayers returns the number of players who acted since cutoff.
+// CountActivePlayers returns the number of non-banned players who acted after cutoff.
 // Coffee: queries/count_active_characters.coffee
 func (tx *Tx) CountActivePlayers(since time.Time) (int, error) {
-	n, _, err := tx.queryInt64("SELECT COUNT(*) FROM characters WHERE is_creature = 0 AND last_action >= ?", unix(since))
+	n, _, err := tx.queryInt64("SELECT COUNT(*) FROM characters WHERE is_creature = 0 AND banned = 0 AND last_action > ?", unix(since))
 	return int(n), err
+}
+
+// NewestActivePlayers returns up to limit newest players who either acted after
+// since or still have HP > 0.
+// Coffee: queries/rankings/younguns.coffee
+func (tx *Tx) NewestActivePlayers(since time.Time, limit int) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND (last_action > ? OR hp > 0) ORDER BY created DESC, id DESC LIMIT ?",
+		unix(since), limit,
+	)
 }
 
 // DeleteCharacter removes a character or creature row (cascading skills, items, badges, sessions).

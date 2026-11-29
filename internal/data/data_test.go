@@ -142,3 +142,29 @@ func TestEmbeddedMapsValid(t *testing.T) {
 		}
 	}
 }
+
+func TestEmbeddedContent(t *testing.T) {
+	notes, err := data.LoadReleaseNotes()
+	if err != nil {
+		t.Fatalf("LoadReleaseNotes: %v", err)
+	}
+	if len(notes) != 84 {
+		t.Fatalf("LoadReleaseNotes = %d notes, want 84", len(notes))
+	}
+	if got := notes[0].Date.Format("2006-01-02"); got != "2017-09-12" {
+		t.Errorf("newest release note = %s, want 2017-09-12", got)
+	}
+	if got := notes[len(notes)-1].Date.Format("2006-01-02"); got != "2009-03-16" {
+		t.Errorf("oldest release note = %s, want 2009-03-16", got)
+	}
+	for i := 1; i < len(notes); i++ {
+		if !notes[i-1].Date.After(notes[i].Date) {
+			t.Errorf("notes not strictly descending at %d: %s vs %s", i, notes[i-1].Date, notes[i].Date)
+		}
+	}
+
+	sotg := data.SotG20150717()
+	if len(sotg) == 0 {
+		t.Error("SotG20150717 is empty")
+	}
+}
