@@ -22,7 +22,7 @@ Current status:
 - **Phase 5 (Actions, movement, chat, and skills):** Done (all 25 game actions, 8-direction + enter/exit movement, `/game/chat` GET/POST with all 6 chat volumes, `/game/settle` GET/POST, `/game/skills` GET + buy/sell, per-character move/action/attack-building cooldowns, and unit + handler tests).
 - **Phase 6 (Ticks and scheduler):** Done (all 14 active tick jobs across `ap`, `hourly`, and `day` in `internal/game/ticks.go`, UTC wall-clock `game.Scheduler` with fresh-DB seeding and at-most-once downtime catch-up wired into `serve`, `sjantolin tick <ap|hourly|day>` CLI subcommand, and deterministic fixed-clock/seeded tick, scheduler, store, and CLI tests).
 - **Phase 7 (Remaining pages, manage app, and admin/dev tools):** Done (`/profile/{slug}` view/edit, `/settlements/{slug}` view/edit/vote/evict/promote/leave, `/rankings/{metric}` all 14 metrics, `/ip/{ip}`, `/game/map` 9x9, `/game/terrains`, `/game/dev` + all dev actions and possess/unpossess, `/manage/map` + `/manage/api/*`, `/manage/allchat`, and `sjantolin admin` CLI subcommands `set-dev`, `unset-dev`, `change-password`, `grant-badge`, `ban`, `unban`).
-- **Phase 8:** Planned in `PORTING.md` section 6. The original CoffeeScript source remains in the repository until cutover (Phase 8).
+- **Phase 8 (Play subcommand, verification, and cutover):** Done (`internal/game/play.go` + `sjantolin play`, `scripts/playthrough.jsonl`, `PLAYTHROUGH.md`, `tools/traceability` verifying all 195 tracked CoffeeScript files as ported or waived, `coffeescript-original` tag, removal of legacy CoffeeScript/Node/Pug/Stylus/Docker files, and updated `README.md`).
 
 ## Commands
 
@@ -35,6 +35,7 @@ go run ./cmd/sjantolin -env agent initdb         # create database tables; safe 
 go run ./cmd/sjantolin -env agent bootstrap      # load shintolin.tsv and create admin Ecce
 go run ./cmd/sjantolin -env agent tick ap        # run one tick group (ap, hourly, or day)
 go run ./cmd/sjantolin -env agent admin set-dev Ecce # manage accounts (set-dev, unset-dev, change-password, grant-badge, ban, unban)
+go run ./cmd/sjantolin -env agent play scripts/playthrough.jsonl # run scripted playthrough
 go run ./cmd/sjantolin -env agent                # serve; always -env agent
 ```
 
@@ -43,15 +44,7 @@ Build outputs and scratch files go under `tmp/` (create it with `mkdir -p tmp`),
 
 ## The CoffeeScript original
 
-The CoffeeScript source is the specification of the port:
-- `server.js`, `clock.js`, `time.js`, `config.coffee`, `db.coffee`, `skill_tree.coffee` — core runtime, calendar, config, skill tree.
-- `data/` — static game data (`badges`, `buildings`, `creatures`, `items`, `regions`, `skills`, `terrains`), `actions/`, `release-notes/`, `sotg/`, `map-backups/`.
-- `commands/` — state-changing game commands.
-- `queries/` — read queries, calculations, loot tables, rankings.
-- `apps/{website,game,manage}/` — Express routes, middleware, and Pug templates.
-- `apps/assets/` — Stylus stylesheets and static public files.
-- `bin/tick_{ap,hourly,day}/`, `bin/dev/`, `bin/admin/` — periodic tick scripts and admin/bootstrap tools.
-
+The CoffeeScript source was the specification of the port and is preserved at git tag `coffeescript-original` (verified via `tools/traceability` before cutover).
 Surprising behavior found in the CoffeeScript is recorded in `PORTING.md` section 7 with a decision.
 
 ## The Go port

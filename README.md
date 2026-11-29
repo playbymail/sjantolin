@@ -1,97 +1,82 @@
-# Shintolin
+# Sjantolin
 
-A node.js port of [Isaac Lewis' Ruby version of Shintolin](https://github.com/IsaacLewis/Shintolin) - a persistent multiplayer browser game, set in the stone age.
+A persistent multiplayer browser game set in the Stone Age, implemented as a single Go binary backed by SQLite.
 
-Forked from https://github.com/troygoode/shintolin
+Sjantolin is a Go/SQLite port of [JohnJuraz/shintolin-1](https://github.com/JohnJuraz/shintolin-1) (a Node.js/CoffeeScript port of [Troy Goode's](https://github.com/troygoode/shintolin) version of [Isaac Lewis' Ruby Shintolin](https://github.com/IsaacLewis/Shintolin)). The original CoffeeScript/Node/MongoDB source is preserved at the `coffeescript-original` git tag.
 
-## Running Locally (Docker Compose) - UPDATED INSTRUCTIONS
+## Features
 
-* Download the code via [git](http://git-scm.com/): `git clone https://github.com/tmpillbox/shintolin`
-* Install [docker](https://www.docker.com/)
+- **Single binary:** Web application, static assets, compiled CSS, HTML templates, world map (`shintolin.tsv`, 4,466 tiles), release notes, and embedded SQLite schema are bundled into one executable.
+- **Built-in scheduler:** Runs periodic `ap` (every 10 minutes), `hourly`, and `day` UTC game ticks inside the server process with at-most-once downtime catch-up.
+- **No external runtime dependencies:** Uses pure-Go SQLite (`zombiezen.com/go/sqlite`), Go `net/http` + `html/template`, `http.CrossOriginProtection`, per-IP auth rate limiting, and `goldmark` Markdown rendering.
+- **Scripted playthrough runner:** Deterministic JSONL scenario runner (`sjantolin play`, documented in [PLAYTHROUGH.md](PLAYTHROUGH.md)).
 
-### Prepare directory. In this case, I am deploying into a subdirectory of /opt/game on my linux host. Replace `/opt/game` with the appropriate substitution for your environment.
+## Quick Start
 
-I will be storing my MongoDB database data in a host-mapped subdirectory rather than in a docker volume. By default, this will be called `mongodb` in the parent directory of the application/docker-compose
+Requires Go 1.27+.
 
-```bash
-├── mongodb <------ database data path
-└── shintolin
-    ├── apps
-    ├── bin
-    ├── commands
-    ├── data
-    ├── node_modules
-    ├── queries
-    └── test
+```sh
+# 1. Initialize the SQLite database and load the world map + admin account Ecce
+mkdir -p tmp
+go run ./cmd/sjantolin -env development bootstrap -db tmp/sjantolin.db
+
+# 2. Start the server (HTTP + built-in tick scheduler)
+go run ./cmd/sjantolin -env development serve -db tmp/sjantolin.db -addr localhost:8080
 ```
 
-```bash
-# on host
+Browse to `http://localhost:8080/`.
 
-mkdir /opt/game/shintolin
-cd /opt/game/shintolin
-mkdir /opt/game/shintolin/mongodb
+### Default Administrator Account
 
-git clone https://github.com/tmpillbox/shintolin
-cd shintolin
+`bootstrap` creates a developer account named `Ecce` with email `ecce@example.com` and password `password` (overridable with `-admin`, `-email`, `-password`). Change the password before exposing a server to the internet:
+
+```sh
+go run ./cmd/sjantolin -env production admin change-password Ecce '<new-password>'
 ```
 
-### Run Docker-Compose to build the stack
+## CLI Subcommands
 
-```bash
-docker-compose up -d
+All operational subcommands accept `-env <development|test|production|agent>` (or `$PBEM_ENV`):
+
+```sh
+sjantolin version
+sjantolin -env <env> serve [-addr host:port] [-db path] [-trust-proxy]
+sjantolin -env <env> initdb [-db path]
+sjantolin -env <env> bootstrap [-db path] [-map name-or-file] [-admin name] [-email addr] [-password pw]
+sjantolin -env <env> tick [-db path] <ap|hourly|day>
+sjantolin -env <env> admin [-db path] <set-dev|unset-dev|change-password|grant-badge|ban|unban> ...
+sjantolin -env <env> play [-db path] [-seed N] [-now RFC3339] [-verbose] <script.jsonl>
 ```
 
-### Verify Docker containers are running. There are 3 expected
+## Configuration
 
-```bash
-$ docker-compose ps
+Settings are loaded from environment files in precedence order (`.env.<env>.local`, `.env.local`, `.env.<env>`, `.env`), with real process environment variables taking highest precedence:
 
-pillbox@host:/opt/game/shintolin/shintolin$ docker-compose ps
-            Name                          Command               State            Ports          
-------------------------------------------------------------------------------------------------
-shintolin_shintolin3-clock_1   docker-entrypoint.sh node  ...   Up                              
-shintolin_shintolin3-mongo_1   docker-entrypoint.sh mongod      Up      0.0.0.0:27017->27017/tcp
-shintolin_shintolin3_1         docker-entrypoint.sh bin/d ...   Up      0.0.0.0:3000->3000/tcp  
+| Variable | Description | Default |
+|---|---|---|
+| `SJANTOLIN_HOST` | Listen host | `localhost` |
+| `SJANTOLIN_PORT` | Listen port | `8080` |
+| `SJANTOLIN_DATABASE` | SQLite database path (or `:memory:`) | `sjantolin.db` |
+| `SJANTOLIN_TRUST_PROXY` | Trust `X-Forwarded-For` and `X-Forwarded-Proto` | `false` |
+| `SJANTOLIN_PUBLIC_URL` | Public base URL | — |
+| `SJANTOLIN_FILES_DIR` | Scratch/data directory | — |
+| `SJANTOLIN_FORCE_SEASON` | Pin game calendar to `SPRING`, `SUMMER`, `AUTUMN`, or `WINTER` | — |
+
+## Testing & Verification
+
+```sh
+go vet ./...
+go test ./...
+go run ./cmd/sjantolin -env agent play -verbose scripts/playthrough.jsonl
 ```
 
-`shintolin_` is the name of the Docker-Compose stack. If the directory the docker-compose.yml file was in was called 'irregularwalrus', then the containers would be prefixed with `irregularwalrus_`. `shintolin3`, `shintolin3-clock`, and `shintolin3-mongo` are the names of the services/containers in the docker-compose.yml file. The trailing `_1` means it is the first instance of that container (docker-compose has built-in auto-scaling functionality, which will not be used)
+## License
 
-### FIRST TIME ONLY -- INITIALIZE DATABASE
-
-The previous steps can be used to re-build a pre-existing instance, such as after a reboot of the host. However, out of the box, there is no data in the database and the app will not function properly. To bootstrap the production data, use the following command:
-
-```bash
-pillbox@host:/opt/game/shintolin/shintolin$ docker exec -it shintolin_shintolin3_1 bash
-
-#################
-#### CAUTION ####
-#################
-
-root@f53cedf1dfb2:/usr/src/app# bin/dev/bootstrap-production shintolin.tsv
-
-```
-
-This will populate the database with the default terrain/map and developer/admin users, Ecce.
-
-### Logging in
-
-By default, there is an admin user created called Ecce. You can log into this account by browsing to http://<hostip>:3000/, clicking "Log In", and then enterring username: `ecce@example.com`, password: `password`. I recommend changing the password for this user before opening access to the server to the internet.
-
-### Port-Forwarding and Internet Hosting
-
-(outside of the scope of this document)
-
-Note that the web server will be listening on port 3000. IT IS NOT RECOMMENDED TO MAKE A PORT FORWARD FOR PORT 27017, there is no need for outside access directly to the database.
-
-
-# License
-
-Shintolin: a persistent multiplayer browser game, set in the stone age.
-Copyright (C) 2013 Troy Goode
+Shintolin / Sjantolin: a persistent multiplayer browser game, set in the stone age.
+Copyright (C) 2013 Troy Goode; Go port Copyright (C) 2026 Michael D Henderson.
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
-This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU Affero General Public License for more details.
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
 
-You should have received a copy of the GNU Affero General Public License along with this program.  If not, see [<http://www.gnu.org/licenses/>](http://www.gnu.org/licenses/).
+You should have received a copy of the GNU Affero General Public License along with this program. If not, see <http://www.gnu.org/licenses/>.

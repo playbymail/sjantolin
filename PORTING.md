@@ -242,7 +242,7 @@ Each phase ends with passing `go vet ./...` and `go test ./...`, a version bump 
 7. **Remaining pages, manage app, and admin/dev tools.** *(Done.)*
    `/profile/{slug}` (view/edit), `/settlements/{slug}` (view/edit/vote/evict/promote/leave), `/rankings/{metric}` (all 14 metrics), `/ip/{ip}`, `/game/map` (9x9), `/game/terrains`, `/game/dev` (all dev actions + possess/unpossess), `/manage/map` + `/manage/api/*`, `/manage/allchat`, and CLI `sjantolin admin` subcommands (`set-dev`, `unset-dev`, `change-password`, `grant-badge`, `ban`, `unban`).
    *Done when:* every route in section 4.1 is served and tested.
-8. **Play subcommand, verification, and cutover.**
+8. **Play subcommand, verification, and cutover.** *(Done.)*
    Add `sjantolin play` scripted game runner (`scripts/playthrough.jsonl` + `PLAYTHROUGH.md`), build and run traceability tool verifying every CoffeeScript command/query/action/route/tick is ported or waived, tag `coffeescript-original`, remove CoffeeScript/Node/Pug/Stylus/Docker files, and update `README.md`.
 
 ## 7. Known quirks

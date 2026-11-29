@@ -1,8 +1,0 @@
-#!/bin/bash
-
-echo "### TICK: AP (START) ###"
-
-./bin/tick_ap/recover_ap
-./bin/tick_ap/move_creatures
-
-echo "### TICK: AP (END) ###"
