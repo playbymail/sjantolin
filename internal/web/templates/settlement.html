@@ -1,0 +1,223 @@
+{{define "content"}}
+  <div class="jumbotron">
+    <div class="container">
+      <div class="row">
+        <div class="col-xs-12">
+          <h1>{{.Settlement.Name}}</h1>
+          <h2>{{.Settlement.Motto}}</h2>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="row">
+      <div class="col-xs-12">
+        {{- if .ErrorMessage}}
+        <div class="alert alert-danger">{{.ErrorMessage}}</div>
+        {{- end}}
+
+        {{- if or .Editable .IsDeveloper}}
+        <ul class="nav nav-tabs" role="tablist">
+          <li class="active" role="presentation"><a href="#settlement" aria-controls="settlement" role="tab" data-toggle="tab">Settlement</a></li>
+          <li role="presentation"><a href="#edit-settlement" aria-controls="edit-settlement" role="tab" data-toggle="tab">Edit Profile</a></li>
+          {{- if .IsDeveloper}}
+          <li role="presentation"><a href="#developer" aria-controls="developer" role="tab" data-toggle="tab">Developer Tools</a></li>
+          <li role="presentation"><a href="#chat" aria-controls="chat" role="tab" data-toggle="tab">Recent Chat</a></li>
+          {{- end}}
+        </ul>
+        {{- end}}
+
+        <div class="tab-content{{if and (not .Editable) (not .IsDeveloper)}} profile-read-only{{end}}">
+          <div id="settlement" class="tab-pane active" role="tabpanel">
+            <div class="row">
+              <div class="col-sm-6 col-md-7 col-lg-8">
+                {{- if and (not .Settlement.Destroyed) (not .LoggedIn)}}
+                <div class="alert alert-success">
+                  <label>Join {{.Settlement.Name}} today!</label>
+                  <p><a href="/?settlement={{.Settlement.Slug}}">/?settlement={{.Settlement.Slug}}</a></p>
+                </div>
+                {{- end}}
+
+                {{- if .Settlement.Destroyed}}
+                <div class="alert alert-danger">
+                  This settlement was destroyed{{if .Destroyer}} by <a href="/profile/{{.Destroyer.Slug}}">{{.Destroyer.Name}}</a>{{end}} on {{.DestroyedDate}}.
+                </div>
+                {{- end}}
+
+                {{- if .HasBio}}
+                <div class="profile-bio">{{.BioHTML}}</div>
+                {{- else if .RegionName}}
+                <p class="profile-bio empty">A village located in {{.RegionName}}.</p>
+                {{- else}}
+                <p class="profile-bio empty">A village located in the wilderness.</p>
+                {{- end}}
+
+                {{- if .Settlement.WebsiteURL}}
+                <div>
+                  <label>Website</label>
+                  <p><a href="{{.Settlement.WebsiteURL}}">{{.Settlement.WebsiteURL}}</a></p>
+                </div>
+                {{- end}}
+
+                <div>
+                  <label>Founded</label>
+                  <p>{{.FoundedDate}}{{if .Founder}} by <a href="/profile/{{.Founder.Slug}}">{{.Founder.Name}}</a>{{end}}{{if .RegionName}} in <span>{{.RegionName}}</span>{{end}}</p>
+                </div>
+
+                <div>
+                  <label>Inhabitants <span class="badge badge-default">x{{len .Members}}</span></label>
+                  {{- if .Members}}
+                  <ul class="settlement-members">
+                    {{- range .Members}}
+                    <li{{if .Alt}} class="alt"{{end}}>
+                      {{- if and $.IsMember (not $.IsProvisional)}}
+                        {{- if .CanVoteFor}}
+                        <form class="inline-block" method="POST" action="/settlements/{{$.Settlement.Slug}}/vote">
+                          <input type="hidden" name="target_id" value="{{.CharacterID}}">
+                          <button class="btn btn-success btn-xs" type="submit">Vote For</button>
+                        </form>
+                        {{- else}}
+                        <button class="btn btn-default btn-xs" disabled>Vote For</button>
+                        {{- end}}
+                      {{- end}}
+                      <span class="settlement-member">
+                        <a href="/profile/{{.Slug}}">{{.Name}}</a>
+                        <span class="label {{.RoleClass}}">{{.RoleLabel}}</span>
+                      </span>
+                      {{- if and (or $.IsMember $.IsDeveloper) (gt .Votes 0)}}
+                      <span class="settlement-votes">
+                        {{- if eq .Votes 1}}
+                        <span class="badge badge-default">x1 vote</span>
+                        {{- else}}
+                        <span class="badge badge-default">x{{.Votes}} votes</span>
+                        {{- end}}
+                      </span>
+                      {{- end}}
+                      {{- if and .Provisional $.IsLeader}}
+                      <form class="inline-block" method="POST" action="/settlements/{{$.Settlement.Slug}}/promote">
+                        <input type="hidden" name="target_id" value="{{.CharacterID}}">
+                        <button class="btn btn-success btn-xs" type="submit">Promote</button>
+                      </form>
+                      <form class="inline-block" method="POST" action="/settlements/{{$.Settlement.Slug}}/evict">
+                        <input type="hidden" name="target_id" value="{{.CharacterID}}">
+                        <button class="btn btn-danger btn-xs" type="submit">Evict</button>
+                      </form>
+                      {{- end}}
+                    </li>
+                    {{- end}}
+                  </ul>
+                  {{- else}}
+                  <p class="empty">None</p>
+                  {{- end}}
+                </div>
+
+                {{- if .IsMember}}
+                <div class="text-center">
+                  <br>
+                  <form class="confirmable" method="POST" action="/settlements/{{.Settlement.Slug}}/leave">
+                    <button class="btn btn-danger" type="submit">Leave Settlement</button>
+                  </form>
+                </div>
+                {{- end}}
+              </div>
+
+              <div class="col-sm-6 col-md-5 col-lg-4 hidden-xs">
+                <div class="profile-avatar"><img src="{{.AvatarURL}}" alt="{{.Settlement.Name}}"></div>
+              </div>
+            </div>
+          </div>
+
+          {{- if or .Editable .IsDeveloper}}
+          <div id="edit-settlement" class="tab-pane" role="tabpanel">
+            <form method="POST" action="/settlements/{{.Settlement.Slug}}">
+              <div class="form-group">
+                <label for="name">Settlement Name</label>
+                <input class="form-control" id="name" type="text" name="name" maxlength="32" value="{{.Settlement.Name}}">
+              </div>
+
+              <div class="form-group">
+                <label for="description">Description <a href="https://en.wikipedia.org/wiki/Markdown#Example">(Markdown syntax)</a></label>
+                <textarea class="form-control" id="description" name="description">{{.Settlement.Description}}</textarea>
+              </div>
+
+              <div class="form-group">
+                <label for="image_url">Avatar URL</label>
+                <input class="form-control" id="image_url" type="text" name="image_url" maxlength="100" value="{{.Settlement.ImageURL}}">
+                <span id="image_url_help" class="help-block">Images must be hosted on external sites, like <a href="https://imgur.com">imgur</a>. Offensive content will be removed.</span>
+              </div>
+
+              <div class="form-group">
+                <label for="motto">Motto</label>
+                <input class="form-control" id="motto" type="text" name="motto" maxlength="100" value="{{.Settlement.Motto}}">
+              </div>
+
+              <div class="form-group">
+                <label for="leader_title">Leader Title</label>
+                <input class="form-control" id="leader_title" type="text" name="leader_title" maxlength="24" value="{{.Settlement.LeaderTitle}}">
+              </div>
+
+              <div class="form-group">
+                <label for="member_title">Member Title</label>
+                <input class="form-control" id="member_title" type="text" name="member_title" maxlength="24" value="{{.Settlement.MemberTitle}}">
+              </div>
+
+              <div class="form-group">
+                <label for="provisional_title">Provisional Member Title</label>
+                <input class="form-control" id="provisional_title" type="text" name="provisional_title" maxlength="24" value="{{.Settlement.ProvisionalTitle}}">
+              </div>
+
+              <div class="form-group">
+                <label for="website_url">Website URL</label>
+                <input class="form-control" id="website_url" type="text" name="website_url" maxlength="100" value="{{.Settlement.WebsiteURL}}">
+              </div>
+
+              <div class="form-group">
+                {{- if .Settlement.Open}}
+                <p><strong>{{.Settlement.Name}}</strong> is open to new characters. Keep {{.Settlement.Name}} open?</p>
+                {{- else}}
+                <p class="alert alert-warning">New characters are unable to join {{.Settlement.Name}}. Open {{.Settlement.Name}} to new players?</p>
+                {{- end}}
+                <div class="radio">
+                  <label>
+                    <input id="open_true" type="radio" name="open" value="true"{{if .Settlement.Open}} checked{{end}}> Yes
+                  </label>
+                </div>
+                <div class="radio">
+                  <label>
+                    <input id="open_false" type="radio" name="open" value="false"{{if not .Settlement.Open}} checked{{end}}> No
+                  </label>
+                </div>
+              </div>
+
+              <div class="buttons text-center">
+                <button class="btn btn-default" type="submit">Save Changes</button>
+              </div>
+            </form>
+          </div>
+          {{- end}}
+
+          {{- if .IsDeveloper}}
+          <div id="developer" class="tab-pane" role="tabpanel">
+            <h2 class="page-title">Developer Tools</h2>
+            <hr>
+            <form method="POST" action="/game/dev/teleport-to-coords">
+              <input type="hidden" name="x" value="{{.Settlement.X}}">
+              <input type="hidden" name="y" value="{{.Settlement.Y}}">
+              <input type="hidden" name="z" value="0">
+              <button class="btn btn-default" type="submit">Teleport To</button>
+            </form>
+          </div>
+
+          <div id="chat" class="tab-pane" role="tabpanel">
+            <h2 class="page-title">Recent Chat</h2>
+            <div class="chat chat-history">
+              {{template "chat_list" .}}
+            </div>
+          </div>
+          {{- end}}
+        </div>
+      </div>
+    </div>
+  </div>
+{{end}}

@@ -239,7 +239,7 @@ Each phase ends with passing `go vet ./...` and `go test ./...`, a version bump 
 6. **Ticks and scheduler.** *(Done.)*
    All 14 active tick jobs (`ap`, `hourly`, `day`), `game.Scheduler`, and `sjantolin tick <ap|hourly|day>`.
    *Done when:* every tick job has deterministic fixed-clock/seeded tests and scheduler restart behavior is tested.
-7. **Remaining pages, manage app, and admin/dev tools.**
+7. **Remaining pages, manage app, and admin/dev tools.** *(Done.)*
    `/profile/{slug}` (view/edit), `/settlements/{slug}` (view/edit/vote/evict/promote/leave), `/rankings/{metric}` (all 14 metrics), `/ip/{ip}`, `/game/map` (9x9), `/game/terrains`, `/game/dev` (all dev actions + possess/unpossess), `/manage/map` + `/manage/api/*`, `/manage/allchat`, and CLI `sjantolin admin` subcommands (`set-dev`, `unset-dev`, `change-password`, `grant-badge`, `ban`, `unban`).
    *Done when:* every route in section 4.1 is served and tested.
 8. **Play subcommand, verification, and cutover.**
@@ -272,6 +272,9 @@ Fix (bugs, crashes, security):
 - `queries/tiles_in_circle_around.coffee` computed `y3 = y2 - y2` (always 0) and `queries/distance_to_closest_totem.coffee` added coordinates (`center.x + t.x`) and reversed the distance sort. Fixed in `internal/game/cmd_settlements.go` using true Euclidean distance sorted ascending.
 - `commands/attack.coffee` incremented `deaths` in both `update_character_hp` and `update_target` on PvP kills, and `commands/destroy_building.coffee` passed `sender = null` to `send_message_coords`/`send_message_settlement` (silently dropping notifications). Fixed in `internal/game/cmd_combat.go`.
 - `data/actions/kick_out.coffee` sent event type `kicked_out` (the provisional settlement removal template) instead of `kicked` ("@Sender kicked you out of the Building"). Fixed in `internal/game/actions_exec.go`.
+- `commands/update_profile.coffee` unconditionally overwrote `bio`, `image_url`, and `title` with empty values when the separate Change Email or Change Password forms posted only `email` or `password`. Fixed in `internal/game/profiles.go` and `internal/web/website_profile.go` so omitted form fields preserve existing values.
+- `commands/leave_settlement.coffee` wrote `settlement.leader?._id.toString is character._id.toString()` (missing `()` on `toString`), so `left_nearby` never marked a departing leader. Fixed in `internal/game/settlement_profile.go`.
+- `apps/website/views/settlement-view.pug` linked destroyed settlements' destroyers to `/profiles/<slug>` instead of `/profile/<slug>`, and `apps/game/routes/dev.coffee` redirected `remove-player` to `/rankings?metric=younguns` instead of `/rankings/younguns`. Fixed in `internal/web/templates/settlement.html` and `internal/web/game_dev.go`.
 
 Preserve and document (game rules & balance — audit further in Phases 2–6):
 - `apps/game/routes/game.coffee` uses `MAX_WEIGHT = 50` for the HUD encumbrance tier/bar while `queries/cost_to_enter.coffee` uses `MAX_WEIGHT = 70` for doubling movement AP. Preserved as `game.MaxDisplayWeight` (50) and `game.MaxMoveWeight` (70).

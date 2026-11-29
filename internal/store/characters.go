@@ -462,6 +462,27 @@ func (tx *Tx) UpdateCharacterProfile(id int, bio, imageURL, title string) error 
 	return tx.exec("UPDATE characters SET bio = ?, image_url = ?, title = ? WHERE id = ?", bio, imageURL, title, id)
 }
 
+// UpdateCharacterEmail updates a player's email address, returning ErrEmailTaken
+// if another player already uses email (case-insensitively).
+// Coffee: commands/update_profile.coffee
+func (tx *Tx) UpdateCharacterEmail(id int, email string) error {
+	if _, taken, err := tx.queryInt64(
+		`SELECT 1 FROM characters WHERE is_creature = 0 AND email = ? COLLATE NOCASE AND id != ?`,
+		email, id,
+	); err != nil {
+		return err
+	} else if taken {
+		return fmt.Errorf("email %q: %w", email, ErrEmailTaken)
+	}
+	return tx.exec("UPDATE characters SET email = ? WHERE id = ?", email, id)
+}
+
+// SetCharacterAP sets a character's AP directly in thousandths.
+// Coffee: apps/game/routes/dev.coffee
+func (tx *Tx) SetCharacterAP(id, apMilli int) error {
+	return tx.exec("UPDATE characters SET ap_milli = ? WHERE id = ?", apMilli, id)
+}
+
 // GiveXP increments one of the four XP columns ("crafter", "warrior", "herbalist", "wanderer").
 // Coffee: commands/give/xp.coffee
 func (tx *Tx) GiveXP(id int, category string, delta int) error {
@@ -601,6 +622,14 @@ func (tx *Tx) CountActivePlayers(since time.Time) (int, error) {
 	return int(n), err
 }
 
+// CountActiveUnincorporatedPlayers returns the number of players without a settlement
+// who acted after since.
+// Coffee: queries/count_active_unincorporated_characters.coffee
+func (tx *Tx) CountActiveUnincorporatedPlayers(since time.Time) (int, error) {
+	n, _, err := tx.queryInt64("SELECT COUNT(*) FROM characters WHERE is_creature = 0 AND settlement_id IS NULL AND last_action > ?", unix(since))
+	return int(n), err
+}
+
 // NewestActivePlayers returns up to limit newest players who either acted after
 // since or still have HP > 0.
 // Coffee: queries/rankings/younguns.coffee
@@ -611,8 +640,101 @@ func (tx *Tx) NewestActivePlayers(since time.Time, limit int) ([]*Character, err
 	)
 }
 
+// RankActivePlayers returns all non-banned players who acted after since, most recent first.
+// Coffee: queries/rankings/active.coffee
+func (tx *Tx) RankActivePlayers(since time.Time) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND banned = 0 AND last_action > ? ORDER BY last_action DESC, id DESC",
+		unix(since),
+	)
+}
+
+// RankAlivePlayers returns all living players ordered by HP desc, AP desc.
+// Coffee: queries/rankings/alive.coffee
+func (tx *Tx) RankAlivePlayers() ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT " + characterColumns + " FROM characters WHERE is_creature = 0 AND hp > 0 ORDER BY hp DESC, ap_milli DESC, id ASC",
+	)
+}
+
+// RankInactivePlayers returns all players whose last_action is at or before since, most recent first.
+// Coffee: queries/rankings/inactive.coffee
+func (tx *Tx) RankInactivePlayers(since time.Time) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND last_action <= ? ORDER BY last_action DESC, id DESC",
+		unix(since),
+	)
+}
+
+// RankFragsPlayers returns up to limit active-or-living players with frags > 0.
+// Coffee: queries/rankings/frags.coffee
+func (tx *Tx) RankFragsPlayers(since time.Time, limit int) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND frags > 0 AND (last_action > ? OR hp > 0) ORDER BY frags DESC, kills DESC, deaths ASC, created ASC, id ASC LIMIT ?",
+		unix(since), limit,
+	)
+}
+
+// RankKillsPlayers returns up to limit active-or-living players with kills > 0.
+// Coffee: queries/rankings/kills.coffee
+func (tx *Tx) RankKillsPlayers(since time.Time, limit int) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND kills > 0 AND (last_action > ? OR hp > 0) ORDER BY kills DESC, frags DESC, deaths ASC, created ASC, id ASC LIMIT ?",
+		unix(since), limit,
+	)
+}
+
+// RankDeathsPlayers returns up to limit active-or-living players with deaths > 0.
+// Coffee: queries/rankings/deaths.coffee
+func (tx *Tx) RankDeathsPlayers(since time.Time, limit int) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND deaths > 0 AND (last_action > ? OR hp > 0) ORDER BY deaths DESC, frags DESC, created ASC, id ASC LIMIT ?",
+		unix(since), limit,
+	)
+}
+
+// RankRevivesPlayers returns up to limit active-or-living players with revives > 0.
+// Coffee: queries/rankings/revives.coffee
+func (tx *Tx) RankRevivesPlayers(since time.Time, limit int) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND revives > 0 AND (last_action > ? OR hp > 0) ORDER BY revives DESC, frags DESC, created ASC, id ASC LIMIT ?",
+		unix(since), limit,
+	)
+}
+
+// RankOldiesPlayers returns up to limit oldest active-or-living players.
+// Coffee: queries/rankings/oldies.coffee
+func (tx *Tx) RankOldiesPlayers(since time.Time, limit int) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND (last_action > ? OR hp > 0) ORDER BY created ASC, id ASC LIMIT ?",
+		unix(since), limit,
+	)
+}
+
+// RankSurvivalPlayers returns up to limit longest-surviving living players.
+// Coffee: queries/rankings/survival.coffee
+func (tx *Tx) RankSurvivalPlayers(limit int) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND hp > 0 ORDER BY last_revived ASC, created ASC, id ASC LIMIT ?",
+		limit,
+	)
+}
+
 // DeleteCharacter removes a character or creature row (cascading skills, items, badges, sessions).
 // Coffee: commands/remove_player.coffee, commands/remove_creature.coffee
 func (tx *Tx) DeleteCharacter(id int) error {
+	return tx.exec("DELETE FROM characters WHERE id = ?", id)
+}
+
+// RemovePlayer completely deletes a player character, clearing leadership,
+// settlement membership, chat messages sent or received, and the character row.
+// Coffee: commands/remove_player.coffee
+func (tx *Tx) RemovePlayer(id int) error {
+	if err := tx.exec("UPDATE settlements SET leader_id = NULL WHERE leader_id = ?", id); err != nil {
+		return err
+	}
+	if err := tx.exec("DELETE FROM chat_messages WHERE sender_id = ? OR recipient_id = ?", id, id); err != nil {
+		return err
+	}
 	return tx.exec("DELETE FROM characters WHERE id = ?", id)
 }

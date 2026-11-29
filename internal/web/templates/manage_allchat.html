@@ -1,0 +1,63 @@
+{{define "content"}}
+  <div class="container">
+    <div class="row">
+      <div class="col-xs-12">
+        <h1>DEV: All Chat</h1>
+      </div>
+    </div>
+
+    <div class="row chat-nav">
+      <div class="col-xs-6">
+        {{- if eq .Page 2}}
+        <a class="btn btn-default" href="/manage/allchat">&larr; Newer</a>
+        {{- else if gt .Page 1}}
+        <a class="btn btn-default" href="/manage/allchat?page={{.PrevPage}}">&larr; Newer</a>
+        {{- else}}
+        <a class="disabled btn btn-default" disabled="disabled">&larr; Newer</a>
+        {{- end}}
+      </div>
+      <div class="col-xs-6 text-right">
+        {{- if .HasMore}}
+        <a class="btn btn-default" href="/manage/allchat?page={{.NextPage}}">Older &rarr;</a>
+        {{- else}}
+        <a class="disabled btn btn-default" disabled="disabled">Older &rarr;</a>
+        {{- end}}
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-xs-12">
+        <br>
+        {{- range .Messages}}
+        <pre>{{.}}</pre>
+        {{- end}}
+        <br>
+      </div>
+    </div>
+
+    <div class="row chat-nav">
+      <div class="col-xs-6">
+        {{- if eq .Page 2}}
+        <a class="btn btn-default" href="/manage/allchat">&larr; Newer</a>
+        {{- else if gt .Page 1}}
+        <a class="btn btn-default" href="/manage/allchat?page={{.PrevPage}}">&larr; Newer</a>
+        {{- else}}
+        <a class="disabled btn btn-default" disabled="disabled">&larr; Newer</a>
+        {{- end}}
+      </div>
+      <div class="col-xs-6 text-right">
+        {{- if .HasMore}}
+        <a class="btn btn-default" href="/manage/allchat?page={{.NextPage}}">Older &rarr;</a>
+        {{- else}}
+        <a class="disabled btn btn-default" disabled="disabled">Older &rarr;</a>
+        {{- end}}
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-xs-12">
+        <br>
+      </div>
+    </div>
+  </div>
+{{end}}

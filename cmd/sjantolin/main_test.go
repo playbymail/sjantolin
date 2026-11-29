@@ -258,3 +258,43 @@ func TestServe(t *testing.T) {
 		t.Fatal("server did not stop after cancel")
 	}
 }
+
+func TestAdminSubcommands(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "admin.db")
+
+	if err := run(t.Context(), []string{
+		"-env", "test", "bootstrap", "-db", dbPath, "-admin", "Ecce", "-email", "ecce@example.com", "-password", "initpw",
+	}, io.Discard, io.Discard); err != nil {
+		t.Fatalf("bootstrap: %v", err)
+	}
+
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		wantSub string
+	}{
+		{"unset-dev", []string{"-env", "test", "admin", "-db", dbPath, "unset-dev", "Ecce"}, "revoked developer"},
+		{"set-dev", []string{"-env", "test", "admin", "-db", dbPath, "set-dev", "ecce@example.com"}, "granted developer"},
+		{"grant-badge", []string{"-env", "test", "admin", "-db", dbPath, "grant-badge", "ecce", "developer"}, `granted badge "developer"`},
+		{"ban", []string{"-env", "test", "admin", "-db", dbPath, "ban", "Ecce"}, "banned Ecce"},
+		{"unban", []string{"-env", "test", "admin", "-db", dbPath, "unban", "Ecce"}, "unbanned Ecce"},
+		{"change-password", []string{"-env", "test", "admin", "-db", dbPath, "change-password", "ecce@example.com", "newpass99"}, "changed password"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			if err := run(t.Context(), tc.args, &out, io.Discard); err != nil {
+				t.Fatalf("run %v: %v", tc.args, err)
+			}
+			if !strings.Contains(out.String(), tc.wantSub) {
+				t.Errorf("stdout = %q, want substring %q", out.String(), tc.wantSub)
+			}
+		})
+	}
+
+	t.Run("rejects unknown admin subcommand", func(t *testing.T) {
+		err := run(t.Context(), []string{"-env", "test", "admin", "-db", dbPath, "bogus"}, io.Discard, io.Discard)
+		if !errors.Is(err, ErrUnknownCommand) {
+			t.Fatalf("err = %v, want ErrUnknownCommand", err)
+		}
+	})
+}

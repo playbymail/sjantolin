@@ -1,0 +1,63 @@
+{{define "extra_css"}}
+  <link rel="stylesheet" href="/game/css/tiles.css">
+  <link rel="stylesheet" href="/manage/map.css">
+{{end}}
+
+{{define "content"}}
+  <br>
+  <br>
+  <br>
+  <table id="structure">
+    <tr id="tr-tools">
+      <td id="td-tools" colspan="3">
+        <form id="paint" method="POST" action="/manage/api/map">
+          <input type="hidden" name="x">
+          <input type="hidden" name="y">
+
+          <div>
+            <label>
+              <span>Terrain</span>
+              <select id="terrain" name="terrain" data-persist="admin_map_terrain">
+                <option>Loading...</option>
+              </select>
+            </label>
+          </div>
+
+          <div>
+            <label>
+              <span>Region</span>
+              <select id="region" name="region" data-persist="admin_map_region">
+                <option>Loading...</option>
+              </select>
+            </label>
+          </div>
+
+          <div>
+            <a href="/manage/api/map.tsv">Export Terrain</a>
+          </div>
+        </form>
+      </td>
+    </tr>
+    <tr>
+      <td id="td-map" valign="top">
+        <div id="map"></div>
+      </td>
+      <td id="td-regions" valign="top">
+        <h2>Regions</h2>
+        <div id="regions"></div>
+      </td>
+      <td id="td-settlements" valign="top">
+        <h2>Settlements</h2>
+        <div id="settlements"></div>
+      </td>
+    </tr>
+  </table>
+{{end}}
+
+{{define "extra_scripts"}}
+  <script src="/js/lib/jquery.cookie.js"></script>
+  <script src="/js/lib/underscore-min.js"></script>
+  <script src="/js/game.js"></script>
+  <script>window.defaultTerrain = '{{.DefaultTerrain}}';</script>
+  <script src="/manage/map.js"></script>
+{{end}}

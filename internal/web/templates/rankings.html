@@ -1,0 +1,98 @@
+{{define "content"}}
+  <div class="jumbotron">
+    <div class="container">
+      <div class="row">
+        <div class="col-xs-12">
+          <h1>Leaderboards</h1>
+          <h2>{{.Time.Month}} {{.Time.Season}} {{.Time.Year}}SR &mdash; {{.ActiveCount}} Active Players{{if .IsDeveloper}} ({{.TotalCount}} Total){{end}}</h2>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="row">
+      <div class="col-sm-4 col-md-3">
+        <div class="rankings-nav-xs dropdown visible-xs" role="navigation">
+          <button class="btn btn-default dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="true">
+            {{.Spec.Title}} <span class="caret"></span>
+          </button>
+          <ul class="dropdown-menu" aria-labelledby="rankings-nav">
+            {{- range .Nav}}
+            <li role="presentation"{{if .Active}} class="active"{{end}}><a href="/rankings/{{.Key}}">{{.Title}}</a></li>
+            {{- end}}
+          </ul>
+          <hr>
+        </div>
+
+        <div class="rankings-nav hidden-xs" role="navigation">
+          <ul class="nav nav-pills nav-stacked">
+            {{- range .Nav}}
+            <li role="presentation"{{if .Active}} class="active"{{end}}><a href="/rankings/{{.Key}}">{{.Title}}</a></li>
+            {{- end}}
+          </ul>
+        </div>
+      </div>
+
+      <div class="col-sm-8 col-md-9">
+        {{- if .Spec.Title}}
+        <h2 class="page-title hidden-xs">{{.Spec.Title}}</h2>
+        {{- end}}
+        {{- if .Spec.Description}}
+        <p class="hidden-xs">{{.Spec.Description}}</p>
+        {{- end}}
+
+        <table class="rankings">
+          <thead>
+            <tr>
+              {{- if eq .Spec.Type "player"}}
+              <th><b>Player</b></th>
+              {{- else}}
+              <th><b>Settlement</b></th>
+              {{- end}}
+              {{- range .Spec.Columns}}
+              <th><b>{{.}}</b></th>
+              {{- end}}
+            </tr>
+          </thead>
+          <tbody>
+            {{- range .Rows}}
+            <tr>
+              <td>
+                <span>{{.Rank}}.</span>
+                {{- if eq $.Spec.Type "player"}}
+                <a href="/profile/{{.Slug}}">{{.Prefix}}<strong>{{.Name}}</strong>{{.Suffix}}</a>
+                {{- if .SettlementSlug}} from <a href="/settlements/{{.SettlementSlug}}">{{.SettlementName}}</a>{{end}}
+                {{- if .Recovering}} <div class="label label-warning">Recovering</div>{{else if .Dazed}} <div class="label label-danger">Dazed</div>{{end}}
+                {{- if .Banned}} <div class="label label-danger">BANNED</div>{{end}}
+                {{- else}}
+                {{- if .Slug}}
+                <a href="/settlements/{{.Slug}}"><strong>{{.Name}}</strong></a>
+                {{- if .LeaderSlug}} lead by <a href="/profile/{{.LeaderSlug}}">{{.LeaderName}}</a>{{end}}
+                {{- else}}
+                <span>{{.Name}}</span>
+                {{- end}}
+                {{- if .Destroyed}} <div class="label label-danger">Destroyed</div>{{else if and .Slug .Open}} <div class="label label-success">Open</div>{{else if .Slug}} <div class="label label-warning">Private</div>{{end}}
+                {{- end}}
+              </td>
+              {{- range .Cells}}
+              <td>{{.}}</td>
+              {{- end}}
+            </tr>
+            {{- else}}
+            <tr>
+              <td class="empty" colspan="{{.ColSpan}}">
+                {{- if eq .Spec.Type "player"}}
+                <div class="text-center">No matching players found.</div>
+                {{- else}}
+                <div class="text-center">No matching settlements found.</div>
+                {{- end}}
+              </td>
+            </tr>
+            {{- end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{{end}}

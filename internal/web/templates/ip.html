@@ -1,0 +1,35 @@
+{{define "content"}}
+  <div class="container">
+    <div class="row">
+      <div class="col-xs-12">
+        <h1>IP {{.IP}}</h1>
+
+        <table class="hits">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Character</th>
+              <th>Hits</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{- range .Rows}}
+            <tr>
+              <td>{{.Date}}</td>
+              {{- if .Slug}}
+              <td>
+                <a href="/profile/{{.Slug}}">{{.Name}}</a>
+                {{- if .Banned}} <div class="label label-danger">BANNED</div>{{end}}
+              </td>
+              {{- else}}
+              <td>&ndash;&ndash;&ndash;</td>
+              {{- end}}
+              <td>{{.Hits}}</td>
+            </tr>
+            {{- end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{{end}}

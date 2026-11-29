@@ -1,0 +1,17 @@
+{{define "content"}}
+  <div class="container">
+    <div class="row">
+      <div class="col-xs-12">
+        <table class="terrains">
+          {{- range .Terrains}}
+          <tr>
+            <td class="terrain_id">{{.ID}}</td>
+            <td class="image tile-{{.Style}}">tile-{{.Style}}</td>
+            <td class="bgcolor tile-{{.Style}}">tile-{{.Style}}</td>
+          </tr>
+          {{- end}}
+        </table>
+      </div>
+    </div>
+  </div>
+{{end}}

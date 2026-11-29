@@ -7,6 +7,7 @@
 //	sjantolin -env <environment> initdb [-db path]
 //	sjantolin -env <environment> bootstrap [-db path] [-map name-or-file] [-admin name] [-email addr] [-password pw]
 //	sjantolin -env <environment> tick [-db path] <ap|hourly|day>
+//	sjantolin -env <environment> admin [-db path] <set-dev|unset-dev|change-password|grant-badge|ban|unban> ...
 //	sjantolin version
 package main
 
@@ -63,6 +64,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stderr, "  initdb     create the database tables")
 		fmt.Fprintln(stderr, "  bootstrap  load the world map and create the initial developer account")
 		fmt.Fprintln(stderr, "  tick       run one tick group (ap, hourly, or day)")
+		fmt.Fprintln(stderr, "  admin      manage player accounts (set-dev, unset-dev, change-password, grant-badge, ban, unban)")
 		fmt.Fprintln(stderr, "  version    print the version")
 		fmt.Fprintln(stderr, "\nflags:")
 		global.PrintDefaults()
@@ -104,6 +106,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("-env %q: %w", *env, err)
 		}
 		return runTick(ctx, rest, stdout, stderr)
+	case "admin":
+		if err := dotenv.Load(*env); err != nil {
+			return fmt.Errorf("-env %q: %w", *env, err)
+		}
+		return runAdmin(ctx, rest, stdout, stderr)
 	default:
 		return fmt.Errorf("%q: %w", command, ErrUnknownCommand)
 	}
@@ -289,6 +296,114 @@ func runTick(ctx context.Context, args []string, stdout, stderr io.Writer) error
 			rep.FoodRotted, rep.StormBuildingsHit, rep.StormBuildingsDestroyed,
 			rep.ItemsDecayed, rep.PlayersAutoAte, rep.PlayersHungered)
 	}
+	return err
+}
+
+// runAdmin runs one administrative account command against the SQLite database.
+//
+// Coffee: bin/admin/change_password, bin/admin/grant_badge
+func runAdmin(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	var db string
+	fs := flag.NewFlagSet("sjantolin admin", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "usage: sjantolin -env <environment> admin [-db path] <subcommand> [args...]")
+		fmt.Fprintln(stderr, "\nsubcommands:")
+		fmt.Fprintln(stderr, "  set-dev <player>                 grant developer access")
+		fmt.Fprintln(stderr, "  unset-dev <player>               revoke developer access")
+		fmt.Fprintln(stderr, "  change-password <player> <pw>    replace a player's password")
+		fmt.Fprintln(stderr, "  grant-badge <player> <badge_id>  grant a badge to a player")
+		fmt.Fprintln(stderr, "  ban <player>                     ban a player")
+		fmt.Fprintln(stderr, "  unban <player>                   unban a player")
+		fmt.Fprintln(stderr, "\nflags:")
+		fs.PrintDefaults()
+	}
+	dbFlag(fs, &db)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() < 1 {
+		return fmt.Errorf("admin: expected a subcommand (set-dev, unset-dev, change-password, grant-badge, ban, unban)")
+	}
+	sub := fs.Arg(0)
+	subArgs := fs.Args()[1:]
+
+	switch sub {
+	case "set-dev", "unset-dev", "ban", "unban":
+		if len(subArgs) != 1 {
+			return fmt.Errorf("admin %s: expected 1 argument (<player>)", sub)
+		}
+	case "change-password":
+		if len(subArgs) != 2 {
+			return fmt.Errorf("admin change-password: expected 2 arguments (<player> <password>)")
+		}
+	case "grant-badge":
+		if len(subArgs) != 2 {
+			return fmt.Errorf("admin grant-badge: expected 2 arguments (<player> <badge_id>)")
+		}
+	default:
+		return fmt.Errorf("admin %q: %w", sub, ErrUnknownCommand)
+	}
+
+	d, err := data.Load()
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(db)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = st.Close() }()
+	if err := st.InitSchema(ctx); err != nil {
+		return err
+	}
+
+	var msg string
+	err = st.Update(ctx, func(tx *store.Tx) error {
+		switch sub {
+		case "set-dev":
+			c, err := game.AdminSetDeveloper(tx, subArgs[0], true)
+			if err != nil {
+				return err
+			}
+			msg = fmt.Sprintf("granted developer status to %s (%s)", c.Name, c.Slug)
+		case "unset-dev":
+			c, err := game.AdminSetDeveloper(tx, subArgs[0], false)
+			if err != nil {
+				return err
+			}
+			msg = fmt.Sprintf("revoked developer status from %s (%s)", c.Name, c.Slug)
+		case "change-password":
+			c, err := game.AdminChangePassword(tx, subArgs[0], subArgs[1], 0)
+			if err != nil {
+				return err
+			}
+			msg = fmt.Sprintf("changed password for %s (%s)", c.Name, c.Slug)
+		case "grant-badge":
+			c, err := game.AdminGrantBadge(tx, d, time.Now().UTC(), subArgs[0], subArgs[1])
+			if err != nil {
+				return err
+			}
+			msg = fmt.Sprintf("granted badge %q to %s (%s)", subArgs[1], c.Name, c.Slug)
+		case "ban":
+			c, err := game.AdminSetBanned(tx, subArgs[0], true)
+			if err != nil {
+				return err
+			}
+			msg = fmt.Sprintf("banned %s (%s)", c.Name, c.Slug)
+		case "unban":
+			c, err := game.AdminSetBanned(tx, subArgs[0], false)
+			if err != nil {
+				return err
+			}
+			msg = fmt.Sprintf("unbanned %s (%s)", c.Name, c.Slug)
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("admin %s: %w", sub, err)
+	}
+	_, err = fmt.Fprintln(stdout, msg)
 	return err
 }
 

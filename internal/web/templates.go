@@ -19,6 +19,7 @@ type templateSet struct {
 	standalone map[string]*template.Template
 	page       map[string]*template.Template
 	game       map[string]*template.Template
+	manage     map[string]*template.Template
 }
 
 func loadTemplates() (*templateSet, error) {
@@ -26,6 +27,7 @@ func loadTemplates() (*templateSet, error) {
 		standalone: make(map[string]*template.Template),
 		page:       make(map[string]*template.Template),
 		game:       make(map[string]*template.Template),
+		manage:     make(map[string]*template.Template),
 	}
 
 	standaloneNames := []string{
@@ -47,9 +49,18 @@ func loadTemplates() (*templateSet, error) {
 		"faq.html",
 		"discord.html",
 		"sotg.html",
+		"profile.html",
+		"settlement.html",
+		"rankings.html",
+		"ip.html",
 	}
 	for _, name := range pageNames {
-		t, err := template.New("layout_page.html").ParseFS(templateFS, "templates/layout_page.html", "templates/"+name)
+		t, err := template.New("layout_page.html").ParseFS(
+			templateFS,
+			"templates/layout_page.html",
+			"templates/chat_messages.html",
+			"templates/"+name,
+		)
 		if err != nil {
 			return nil, fmt.Errorf("parse page template %s: %w", name, err)
 		}
@@ -61,6 +72,9 @@ func loadTemplates() (*templateSet, error) {
 		"chat.html",
 		"settle.html",
 		"skills.html",
+		"map.html",
+		"terrains.html",
+		"dev.html",
 	}
 	for _, name := range gameNames {
 		t, err := template.New("layout_game.html").ParseFS(
@@ -73,6 +87,22 @@ func loadTemplates() (*templateSet, error) {
 			return nil, fmt.Errorf("parse game template %s: %w", name, err)
 		}
 		ts.game[name] = t
+	}
+
+	manageNames := []string{
+		"manage_map.html",
+		"manage_allchat.html",
+	}
+	for _, name := range manageNames {
+		t, err := template.New("layout_manage.html").ParseFS(
+			templateFS,
+			"templates/layout_manage.html",
+			"templates/"+name,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("parse manage template %s: %w", name, err)
+		}
+		ts.manage[name] = t
 	}
 
 	return ts, nil
@@ -116,6 +146,21 @@ func (ts *templateSet) renderGame(w http.ResponseWriter, name string, data any) 
 	}
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "layout_game.html", data); err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = buf.WriteTo(w)
+}
+
+func (ts *templateSet) renderManage(w http.ResponseWriter, name string, data any) {
+	t, ok := ts.manage[name]
+	if !ok {
+		http.Error(w, "template not found", http.StatusInternalServerError)
+		return
+	}
+	var buf bytes.Buffer
+	if err := t.ExecuteTemplate(&buf, "layout_manage.html", data); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}

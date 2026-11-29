@@ -1,0 +1,176 @@
+{{define "content"}}
+  {{- if .IsDeveloper}}
+  <div class="container">
+    <div class="row">
+      <div class="col-xs-12">
+        <br>
+        {{- if .ErrorMessage}}
+        <div class="alert alert-danger">{{.ErrorMessage}}</div>
+        {{- end}}
+
+        <div class="text-center">
+          <ul class="dev-buttons">
+            {{- if gt .AddAP 0}}
+            <li>
+              <form method="POST" action="/game/dev/replenish-ap" style="display:inline;">
+                <button class="btn btn-default" type="submit">Add {{.AddAP}} AP</button>
+              </form>
+            </li>
+            {{- end}}
+            {{- if gt .AddHP 0}}
+            <li>
+              <form method="POST" action="/game/dev/replenish-hp" style="display:inline;">
+                <button class="btn btn-default" type="submit">Add {{.AddHP}} HP</button>
+              </form>
+            </li>
+            {{- end}}
+            {{- if .ShowDaze}}
+            <li>
+              <form method="POST" action="/game/dev/daze" style="display:inline;">
+                <button class="btn btn-default" type="submit">Daze</button>
+              </form>
+            </li>
+            {{- end}}
+            <li><a class="btn btn-default" href="/manage/map">Map Editor</a></li>
+            <li><a class="btn btn-default" href="/manage/allchat">All Chat</a></li>
+          </ul>
+        </div>
+
+        <p class="text-center">{{.CenterTile.X}},{{.CenterTile.Y}},{{.CenterTile.Z}} ({{.CenterTile.Terrain}})</p>
+
+        {{- if .Possessing}}
+        <form method="POST" action="/game/dev/unpossess">
+          <h2>Unpossess</h2>
+          <input class="btn btn-success" type="submit" value="Unpossess" data-action="unpossess">
+        </form>
+        {{- end}}
+
+        <form class="confirmable" method="POST" action="/game/dev/announce">
+          <h2>Announce</h2>
+          <div class="form-group">
+            <label>Message</label>
+            <input class="form-control" type="text" name="text">
+          </div>
+          <input class="btn btn-warning" type="submit" value="Announce" data-action="dev-announce">
+        </form>
+
+        <form method="POST" action="/game/dev/materialize">
+          <h2>Materialize</h2>
+          <div class="form-group">
+            <label>Item</label>
+            <select class="form-control" name="item" style="width: 10em" data-persist="item" data-action-focus="materialize">
+              {{- range .Items}}
+              <option value="{{.ID}}">{{.Label}}</option>
+              {{- end}}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Quantity</label>
+            <select class="form-control" name="quantity" data-persist="materialize-quantity" data-action-focus="materialize">
+              {{- range .Quantities}}
+              <option value="{{.}}">{{.}}</option>
+              {{- end}}
+            </select>
+          </div>
+          <input class="btn btn-default" type="submit" value="Materialize" data-action="materialize">
+        </form>
+
+        <form method="POST" action="/game/dev/construct">
+          <h2>Construct</h2>
+          <div class="form-group">
+            <label>Building</label>
+            <select class="form-control" name="building" style="width: 10em" data-persist="building" data-action-focus="dev-construct">
+              {{- range .Buildings}}
+              <option value="{{.ID}}">{{.Label}}</option>
+              {{- end}}
+            </select>
+          </div>
+          <input class="btn btn-default" type="submit" value="Construct" data-action="dev-construct">
+        </form>
+
+        <form method="POST" action="/game/dev/paint">
+          <h2>Paint Tile</h2>
+          <div class="form-group">
+            <label>Terrain</label>
+            <select class="form-control" name="terrain" style="width: 10em" data-persist="dev-paint-terrain" data-action-focus="paint">
+              {{- range .Terrains}}
+              <option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+              {{- end}}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Region</label>
+            <select class="form-control" name="region" style="width: 10em" data-persist="dev-paint-region">
+              <option value="">(No Region)</option>
+              {{- range .Regions}}
+              <option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+              {{- end}}
+            </select>
+          </div>
+          <input class="btn btn-default" type="submit" value="Paint" data-action="paint">
+        </form>
+
+        <form method="POST" action="/game/dev/spawn">
+          <h2>Spawn Creature</h2>
+          <div class="form-group">
+            <label>Creature</label>
+            <select class="form-control" name="creature" style="width: 10em" data-persist="creature" data-action-focus="spawn">
+              {{- range .Creatures}}
+              <option value="{{.ID}}">{{.Label}}</option>
+              {{- end}}
+            </select>
+          </div>
+          <input class="btn btn-default" type="submit" value="Spawn" data-action="spawn">
+        </form>
+
+        <form method="POST" action="/game/dev/teleport-to-coords">
+          <h2>Teleport</h2>
+          <div class="form-group">
+            <label>X</label>
+            <input class="form-control" type="number" name="x" value="{{.CenterTile.X}}">
+          </div>
+          <div class="form-group">
+            <label>Y</label>
+            <input class="form-control" type="number" name="y" value="{{.CenterTile.Y}}">
+          </div>
+          <input class="btn btn-default" type="submit" value="Teleport" data-action="move_to_coords">
+        </form>
+
+        <form method="POST" action="/game/dev/teleport-to-random-tile">
+          <h2>Teleport</h2>
+          <input class="btn btn-default" type="submit" value="Teleport (Random Tile)" data-action="move_to_random_tile">
+        </form>
+
+        <form method="POST" action="/game/dev/teleport-to-coords">
+          <h2>Teleport</h2>
+          <input type="hidden" name="x" value="-67">
+          <input type="hidden" name="y" value="-31">
+          <input class="btn btn-default" type="submit" value="Teleport (God's Glade)" data-action="move_to_gods_glade">
+        </form>
+
+        {{- if .Settlements}}
+        <form method="POST" action="/game/dev/teleport-to-coords">
+          <h2>Teleport</h2>
+          <div class="form-group">
+            <select class="form-control" name="coords">
+              {{- range .Settlements}}
+              <option value="{{.X}},{{.Y}},0">{{.Name}}</option>
+              {{- end}}
+            </select>
+          </div>
+          <input class="btn btn-default" type="submit" value="Teleport (Settlement)" data-action="move_to_settlement">
+        </form>
+        {{- end}}
+
+        {{- if and .CenterBuilding (eq .CenterTile.Z 0)}}
+        <form class="confirmable" method="POST" action="/game/dev/destroy">
+          <h2>Destroy Building</h2>
+          <p>{{.CenterTile.Building}}</p>
+          <input class="btn btn-danger" type="submit" value="Destroy" data-action="destroy">
+        </form>
+        {{- end}}
+      </div>
+    </div>
+  </div>
+  {{- end}}
+{{end}}

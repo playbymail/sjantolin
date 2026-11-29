@@ -1,0 +1,71 @@
+{{define "content"}}
+  <div class="container">
+    <div class="row">
+      <div class="col-xs-12">
+        <br>
+        <div class="map">
+          <div class="map-table large text-center">
+            <table class="season-{{.SeasonLower}}">
+              {{- range .Grid}}
+              <tr>
+                {{- range .}}
+                <td class="map{{if .IsCenter}} current{{end}}{{if .NoSeason}} no-season{{end}}">
+                  <div class="terrain tile-{{.Style}}"></div>
+                  <div class="content">
+                    {{- if eq .Direction "in"}}
+                    <form method="post" action="/game/move/enter">
+                      <input type="hidden" name="redirect" value="map">
+                      <button class="btn btn-default btn-xs" type="submit" value="Enter" data-direction="enterexit">
+                        <span class="glyphicon glyphicon-log-in"></span>
+                        <span class="sr-only">Enter</span>
+                      </button>
+                    </form>
+                    {{- else if eq .Direction "out"}}
+                    <form method="post" action="/game/move/exit">
+                      <input type="hidden" name="redirect" value="map">
+                      <button class="btn btn-default btn-xs" type="submit" value="Exit" data-direction="enterexit">
+                        <span class="glyphicon glyphicon-log-out"></span>
+                        <span class="sr-only">Exit</span>
+                      </button>
+                    </form>
+                    {{- else if and .Direction (eq $.Character.Z 0)}}
+                    <form method="post" action="/game/move/{{.Direction}}">
+                      <input type="hidden" name="redirect" value="map">
+                      {{- if not .Passable}}
+                      <input class="movebutton" type="submit" data-direction="{{.Direction}}" style="display:none;">
+                      {{- else}}
+                      <button class="btn btn-default btn-xs" type="submit" data-direction="{{.Direction}}">
+                        <span>{{.Direction}}</span>
+                        {{- if .ShowCost}}
+                        <span class="cost"> ({{.CostText}} AP)</span>
+                        {{- end}}
+                      </button>
+                      {{- end}}
+                    </form>
+                    {{- end}}
+
+                    {{- if .BuildingName}}
+                    <div><div class="mapdata feature">{{.BuildingName}}</div></div>
+                    {{- end}}
+
+                    {{- if and (eq .PeopleCount 1) (or .IsCenter (eq $.Character.Z 0))}}
+                    <div><div class="mapdata">1 person</div></div>
+                    {{- else if and (gt .PeopleCount 1) (or .IsCenter (eq $.Character.Z 0))}}
+                    <div><div class="mapdata">{{.PeopleCount}} people</div></div>
+                    {{- end}}
+
+                    {{- range .Creatures}}
+                    <div><div class="mapdata creature">{{.Name}}{{if .ShowHP}} ({{.HP}}/{{.HPMax}}){{end}}</div></div>
+                    {{- end}}
+                  </div>
+                </td>
+                {{- end}}
+              </tr>
+              {{- end}}
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{{end}}

@@ -302,3 +302,90 @@ func (tx *Tx) DestroySettlement(settlementID, destroyerID int, now time.Time) er
 	}
 	return tx.exec(`UPDATE tiles SET settlement_id = NULL WHERE settlement_id = ?`, settlementID)
 }
+
+// SettlementProfileUpdate holds the editable fields of a settlement profile.
+// Coffee: commands/update_settlement_profile.coffee
+type SettlementProfileUpdate struct {
+	Name             string
+	Description      string
+	ImageURL         string
+	Motto            string
+	LeaderTitle      string
+	MemberTitle      string
+	ProvisionalTitle string
+	WebsiteURL       string
+	Open             bool
+}
+
+// UpdateSettlementProfile updates the editable fields of settlementID, returning
+// ErrNameTaken if another settlement already uses u.Name (case-insensitively).
+// Coffee: commands/update_settlement_profile.coffee
+func (tx *Tx) UpdateSettlementProfile(settlementID int, u SettlementProfileUpdate) error {
+	if _, taken, err := tx.queryInt64(
+		`SELECT 1 FROM settlements WHERE name = ? COLLATE NOCASE AND id != ?`,
+		u.Name, settlementID,
+	); err != nil {
+		return err
+	} else if taken {
+		return fmt.Errorf("settlement %q: %w", u.Name, ErrNameTaken)
+	}
+	return tx.exec(`UPDATE settlements
+		SET name = ?, description = ?, image_url = ?, motto = ?,
+			leader_title = ?, member_title = ?, provisional_title = ?,
+			website_url = ?, open = ?
+		WHERE id = ?`,
+		u.Name, u.Description, u.ImageURL, u.Motto,
+		u.LeaderTitle, u.MemberTitle, u.ProvisionalTitle,
+		u.WebsiteURL, boolInt(u.Open), settlementID)
+}
+
+func (tx *Tx) manySettlements(query string, args ...any) ([]*Settlement, error) {
+	var list []*Settlement
+	err := tx.query(query, func(stmt *sqlite.Stmt) error {
+		list = append(list, scanSettlement(stmt))
+		return nil
+	}, args...)
+	return list, err
+}
+
+// RankFavorSettlements returns up to limit settlements with favor >= 1, highest favor first.
+// Coffee: queries/rankings/favor.coffee
+func (tx *Tx) RankFavorSettlements(limit int) ([]*Settlement, error) {
+	return tx.manySettlements(
+		"SELECT "+settlementColumns+" FROM settlements WHERE favor >= 1 ORDER BY favor DESC, founded ASC, id ASC LIMIT ?",
+		limit,
+	)
+}
+
+// RankOldestSettlements returns up to limit oldest settlements.
+// Coffee: queries/rankings/oldtowns.coffee
+func (tx *Tx) RankOldestSettlements(limit int) ([]*Settlement, error) {
+	return tx.manySettlements(
+		"SELECT "+settlementColumns+" FROM settlements ORDER BY founded ASC, id ASC LIMIT ?",
+		limit,
+	)
+}
+
+// RankNewestSettlements returns up to limit newest settlements.
+// Coffee: queries/rankings/newtowns.coffee
+func (tx *Tx) RankNewestSettlements(limit int) ([]*Settlement, error) {
+	return tx.manySettlements(
+		"SELECT "+settlementColumns+" FROM settlements ORDER BY founded DESC, id DESC LIMIT ?",
+		limit,
+	)
+}
+
+// RankBigtownSettlements returns up to limit non-destroyed settlements ordered by
+// total membership count descending, then founded ascending.
+// Coffee: queries/rankings/bigtowns.coffee
+func (tx *Tx) RankBigtownSettlements(limit int) ([]*Settlement, error) {
+	return tx.manySettlements(`SELECT s.id, s.slug, s.name, s.motto, s.open, s.description, s.website_url, s.image_url,
+			s.x, s.y, s.region, s.radius, s.founded, s.destroyed, s.founder_id, s.leader_id, s.destroyer_id,
+			s.leader_title, s.member_title, s.provisional_title, s.favor
+		FROM settlements s
+		LEFT JOIN (SELECT settlement_id, COUNT(*) AS pop FROM settlement_members GROUP BY settlement_id) m
+			ON m.settlement_id = s.id
+		WHERE s.destroyed IS NULL
+		ORDER BY COALESCE(m.pop, 0) DESC, s.founded ASC, s.id ASC
+		LIMIT ?`, limit)
+}

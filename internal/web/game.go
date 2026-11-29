@@ -822,41 +822,66 @@ func formatWithCommas(n int) string {
 	return sb.String()
 }
 
+// formatDurationPhrase formats a non-negative duration using moment.js's humanize() thresholds.
+func formatDurationPhrase(diff time.Duration) string {
+	if diff < 0 {
+		diff = -diff
+	}
+	secs := diff.Seconds()
+	switch {
+	case secs < 45:
+		return "a few seconds"
+	case secs < 90:
+		return "a minute"
+	case secs < 45*60:
+		return fmt.Sprintf("%d minutes", int(math.Round(secs/60)))
+	case secs < 90*60:
+		return "an hour"
+	case secs < 22*3600:
+		return fmt.Sprintf("%d hours", int(math.Round(secs/3600)))
+	case secs < 36*3600:
+		return "a day"
+	case secs < 26*86400:
+		return fmt.Sprintf("%d days", int(math.Round(secs/86400)))
+	case secs < 45*86400:
+		return "a month"
+	case secs < 320*86400:
+		return fmt.Sprintf("%d months", int(math.Round(secs/(30*86400))))
+	case secs < 548*86400:
+		return "a year"
+	default:
+		return fmt.Sprintf("%d years", int(math.Round(secs/(365*86400))))
+	}
+}
+
 // formatFromNow formats t relative to now using moment.js's fromNow() thresholds.
 func formatFromNow(t, now time.Time) string {
 	diff := now.Sub(t)
 	future := diff < 0
-	if future {
-		diff = -diff
-	}
-	secs := diff.Seconds()
-	var phrase string
-	switch {
-	case secs < 45:
-		phrase = "a few seconds"
-	case secs < 90:
-		phrase = "a minute"
-	case secs < 45*60:
-		phrase = fmt.Sprintf("%d minutes", int(math.Round(secs/60)))
-	case secs < 90*60:
-		phrase = "an hour"
-	case secs < 22*3600:
-		phrase = fmt.Sprintf("%d hours", int(math.Round(secs/3600)))
-	case secs < 36*3600:
-		phrase = "a day"
-	case secs < 26*86400:
-		phrase = fmt.Sprintf("%d days", int(math.Round(secs/86400)))
-	case secs < 45*86400:
-		phrase = "a month"
-	case secs < 320*86400:
-		phrase = fmt.Sprintf("%d months", int(math.Round(secs/(30*86400))))
-	case secs < 548*86400:
-		phrase = "a year"
-	default:
-		phrase = fmt.Sprintf("%d years", int(math.Round(secs/(365*86400))))
-	}
+	phrase := formatDurationPhrase(diff)
 	if future {
 		return "in " + phrase
 	}
 	return phrase + " ago"
+}
+
+// formatDateTooltip formats t as "Sep 12th, 2017 15:04 PM", matching moment's "MMM Do, YYYY H:mm A".
+func formatDateTooltip(t time.Time) string {
+	t = t.UTC()
+	day := t.Day()
+	suffix := "th"
+	switch day % 100 {
+	case 11, 12, 13:
+		suffix = "th"
+	default:
+		switch day % 10 {
+		case 1:
+			suffix = "st"
+		case 2:
+			suffix = "nd"
+		case 3:
+			suffix = "rd"
+		}
+	}
+	return fmt.Sprintf("%s %d%s, %d %s", t.Format("Jan"), day, suffix, t.Year(), t.Format("15:04 PM"))
 }

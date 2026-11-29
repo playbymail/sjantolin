@@ -1,0 +1,248 @@
+{{define "content"}}
+  <div class="jumbotron">
+    <div class="container">
+      <div class="row">
+        <div class="col-xs-12">
+          <h1>{{.FullTitleName}}</h1>
+          {{- if .Settlement}}
+          <h2>from <a href="/settlements/{{.Settlement.Slug}}">{{.Settlement.Name}}</a></h2>
+          {{- end}}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="row">
+      <div class="col-xs-12">
+        {{- if .ErrorMessage}}
+        <div class="alert alert-danger">{{.ErrorMessage}}</div>
+        {{- end}}
+
+        {{- if or .Editable .IsDeveloper}}
+        <ul class="nav nav-tabs" role="tablist">
+          <li class="active" role="presentation"><a href="#profile" aria-controls="profile" role="tab" data-toggle="tab">Profile</a></li>
+          <li role="presentation"><a href="#edit-profile" aria-controls="edit-profile" role="tab" data-toggle="tab">Edit Profile</a></li>
+          {{- if .IsDeveloper}}
+          <li role="presentation"><a href="#developer" aria-controls="developer" role="tab" data-toggle="tab">Developer Tools</a></li>
+          {{- end}}
+        </ul>
+        {{- end}}
+
+        <div class="tab-content{{if and (not .Editable) (not .IsDeveloper)}} profile-read-only{{end}}">
+          <div id="profile" class="tab-pane active" role="tabpanel">
+            <div class="row">
+              <div class="col-sm-6 col-md-7 col-lg-8">
+                {{- if .Character.Banned}}
+                <div class="alert alert-danger" style="text-align: center; font-weight: bold;">BANNED</div>
+                {{- end}}
+
+                {{- if .HasBio}}
+                <div class="profile-bio">{{.BioHTML}}</div>
+                {{- else}}
+                <p class="profile-bio empty">A rather non-descript individual.</p>
+                {{- end}}
+
+                {{- if .Settlement}}
+                <div class="profile-settlement">
+                  <label>Settlement</label>
+                  <p>
+                    <span class="label {{.SettlementRoleCls}}">{{.SettlementRole}}</span>
+                    of <a href="/settlements/{{.Settlement.Slug}}">{{.Settlement.Name}}</a>{{if .SettlementJoined}} since {{.SettlementJoined}}{{end}}.
+                  </p>
+                </div>
+                {{- end}}
+
+                {{- if .Badges}}
+                <div class="profile-badges">
+                  <label>Badges</label>
+                  <div>
+                    {{- range .Badges}}
+                    <span class="label label-default">{{.Name}}</span>
+                    {{- end}}
+                  </div>
+                </div>
+                {{- end}}
+
+                <div class="row">
+                  <div class="col-sm-6">
+                    <div>
+                      <label>Level</label>
+                      <p>{{.Level}}</p>
+                    </div>
+                    <div>
+                      <label>Frags</label>
+                      <p>{{.Character.Frags}}</p>
+                    </div>
+                    <div>
+                      <label>Kills/Deaths</label>
+                      <p>{{.Character.Kills}}/{{.Character.Deaths}}</p>
+                    </div>
+                    <div>
+                      <label>Revives</label>
+                      <p>{{.Character.Revives}}</p>
+                    </div>
+                  </div>
+                  <div class="col-sm-6">
+                    <div>
+                      <label>Joined</label>
+                      <p title="{{.JoinedTooltip}}">{{.JoinedFromNow}}</p>
+                    </div>
+                    {{- if gt .Character.HP 0}}
+                    <div>
+                      <label>Alive Since</label>
+                      <p title="{{.AliveTooltip}}">{{.AliveFromNow}}</p>
+                    </div>
+                    {{- else}}
+                    <div>
+                      <label>Alive Since</label>
+                      {{- if .Character.RevivableHP}}
+                      <p><span class="label label-warning">Recovering</span></p>
+                      {{- else}}
+                      <p><span class="label label-danger">Dazed</span></p>
+                      {{- end}}
+                    </div>
+                    {{- end}}
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-sm-6 col-md-5 col-lg-4 hidden-xs">
+                <div class="profile-avatar"><img alt="portrait of {{.Character.Name}}" src="{{.AvatarURL}}"></div>
+              </div>
+            </div>
+          </div>
+
+          {{- if or .Editable .IsDeveloper}}
+          <div id="edit-profile" class="tab-pane" role="tabpanel">
+            <div class="row">
+              <div class="col-md-4">
+                <h2 class="page-title">Edit Profile</h2>
+                <form method="POST" action="/profile/{{.Character.Slug}}" autocomplete="off">
+                  <div class="form-group">
+                    <label for="bio">Character Description <a href="https://en.wikipedia.org/wiki/Markdown#Example">(Markdown syntax)</a></label>
+                    <textarea class="form-control" id="bio" name="bio">{{.Character.Bio}}</textarea>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="image_url">Avatar URL</label>
+                    <input class="form-control" id="image_url" type="text" name="image_url" maxlength="100" value="{{.Character.ImageURL}}" aria-describedby="image_url_help">
+                    <span id="image_url_help" class="help-block">Images must be hosted on external sites, like <a href="https://imgur.com">imgur</a>. Offensive content will be removed.</span>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="title">Title</label>
+                    <select class="form-control" id="title" name="title">
+                      <option value=""{{if eq .Character.Title ""}} selected{{end}}>None</option>
+                      {{- range .Titles}}
+                      <option value="{{.Key}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>
+                      {{- end}}
+                    </select>
+                  </div>
+
+                  <div class="buttons">
+                    <button class="btn btn-default" type="submit">Save Changes</button>
+                  </div>
+                </form>
+              </div>
+
+              <div class="col-md-4">
+                <h2 class="page-title">Change Email</h2>
+                <form method="POST" action="/profile/{{.Character.Slug}}" autocomplete="off">
+                  {{- if eq .Message "email_taken"}}
+                  <div class="alert alert-danger">E-mail is already in use</div>
+                  {{- else if eq .Message "no_email"}}
+                  <div class="alert alert-danger">Invalid e-mail address</div>
+                  {{- end}}
+
+                  <div class="form-group">
+                    <label for="email">New Email Address</label>
+                    <input class="form-control" id="email" type="email" name="email" maxlength="255" value="{{.Character.Email}}">
+                  </div>
+
+                  <div class="buttons">
+                    <button class="btn btn-default" type="submit">Update Email</button>
+                  </div>
+                </form>
+              </div>
+
+              <div class="col-md-4">
+                <h2 class="page-title">Change Password</h2>
+                <form method="POST" action="/profile/{{.Character.Slug}}" autocomplete="off">
+                  <div class="form-group">
+                    <label for="password">New Password</label>
+                    <input class="form-control" id="password" type="password" name="password" maxlength="64">
+                  </div>
+
+                  <div class="buttons">
+                    <button class="btn btn-default" type="submit">Update Password</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+          {{- end}}
+
+          {{- if .IsDeveloper}}
+          <div id="developer" class="tab-pane" role="tabpanel">
+            <h2 class="page-title">Developer Tools</h2>
+            <div>
+              <label>Email Address</label>
+              <p><a href="mailto:{{.Character.Email}}">{{.Character.Email}}</a></p>
+            </div>
+            <div>
+              <label>Played For</label>
+              <p>{{.PlayedFor}}</p>
+            </div>
+            <div>
+              <label>Last Active</label>
+              <p title="{{.LastActiveTooltip}}">{{.LastActiveFromNow}}</p>
+            </div>
+
+            <form method="POST" action="/game/dev/possess">
+              <input type="hidden" name="target_name" value="{{.Character.Name}}">
+              <button class="btn btn-default" type="submit">Possess</button>
+            </form>
+
+            <form method="POST" action="/game/dev/teleport-to-character">
+              <input type="hidden" name="target_name" value="{{.Character.Name}}">
+              <button class="btn btn-default" type="submit">Teleport To</button>
+            </form>
+
+            {{- if .Character.Banned}}
+            <form method="POST" action="/game/dev/unban/{{.Character.Slug}}">
+              <button class="btn btn-warning" type="submit">Unban</button>
+            </form>
+            {{- else}}
+            <form method="POST" action="/game/dev/ban/{{.Character.Slug}}">
+              <button class="btn btn-warning" type="submit">Ban</button>
+            </form>
+            {{- end}}
+
+            <form method="POST" action="/game/dev/remove-player/{{.Character.Slug}}">
+              <button class="btn btn-danger" type="submit">Delete</button>
+            </form>
+
+            <table class="hits">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>IP</th>
+                  <th>Hits</th>
+                </tr>
+              </thead>
+              {{- range .Hits}}
+              <tr>
+                <td>{{.DateKey}}</td>
+                <td><a href="/ip/{{.IP}}">{{.IP}}</a></td>
+                <td>{{.Hits}}</td>
+              </tr>
+              {{- end}}
+            </table>
+          </div>
+          {{- end}}
+        </div>
+      </div>
+    </div>
+  </div>
+{{end}}
