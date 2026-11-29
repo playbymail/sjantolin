@@ -1,0 +1,9 @@
+.social(class='social-emote')
+  if msg.sender_id.toString() === character._id.toString()
+    | You 
+  else
+    | You see 
+    +senderLink(msg)
+    |  
+  | #{msg.text}.
+  +timestamp(msg)

@@ -1,0 +1,8 @@
+.social(class='social-shout')
+  if msg.sender_id.toString() === character._id.toString()
+    | You shout, 
+  else
+    +senderLink(msg)
+    |  shouts, 
+  | "#{msg.text}".
+  +timestamp(msg)

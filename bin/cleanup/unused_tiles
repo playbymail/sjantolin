@@ -1,0 +1,19 @@
+#!/usr/bin/env node_modules/coffeescript/bin/coffee
+
+db = require '../../db'
+db.connect().then ->
+
+  config = require '../../config'
+
+  query =
+    terrain: config.default_terrain
+    people: {$size: 0}
+    settlement_id: {$exists: false}
+    region: {$exists: false}
+
+  db.tiles().deleteMany query, (err, tiles) ->
+    if err?
+      console.log err
+    else
+      console.log "Removed #{tiles} unused tiles."
+    process.exit()

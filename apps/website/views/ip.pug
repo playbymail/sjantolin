@@ -1,0 +1,27 @@
+extends ./_page.pug
+
+block content
+  .container
+    .row
+      .col-xs-12
+
+        h1 IP #{ip}
+
+        table.hits
+          thead
+            tr
+              th Date
+              th Character
+              th Hits
+          for hit in hits
+            tr
+              td #{hit.date}
+              if hit.character && hit.character.length && characters[hit.character]
+                td
+                  a(href=`/profile/${characters[hit.character].slug}`) #{characters[hit.character].name}
+                  if characters[hit.character].banned
+                    | 
+                    .label.label-danger BANNED
+              else
+                td –––
+              td #{hit.hits}

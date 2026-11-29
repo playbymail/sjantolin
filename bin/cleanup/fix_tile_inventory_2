@@ -1,0 +1,41 @@
+#!/usr/bin/env node_modules/coffeescript/bin/coffee
+
+_ = require 'underscore'
+db = require '../../db'
+PATTERN = /^\d+$/
+
+update_tile = (tile) ->
+  return unless tile.items
+  return unless tile.items.length
+
+  process = false
+
+  for el in tile.items
+    if PATTERN.test(el.item)
+      item = el.count
+      count = el.item
+      el.item = item
+      el.count = count
+      process = true
+
+  if process is true
+    query = _id: tile._id
+    update = {$set: {items: tile.items}}
+    return db.tiles().updateOne query, update
+
+db.connect().then ->
+
+  Bluebird = require 'bluebird'
+  query =
+    volume: 'settlement'
+    settlement_id: {$exists: false}
+
+  Bluebird.resolve()
+    .then ->
+      db.tiles().find().toArray()
+    .map update_tile
+    .then ->
+      process.exit 0
+    .catch (err) ->
+      console.error err
+      process.exit 1

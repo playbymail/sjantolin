@@ -1,0 +1,25 @@
+#!/usr/bin/env node_modules/coffeescript/bin/coffee
+
+db = require '../../db'
+db.connect().then ->
+
+  async = require 'async'
+
+  async.parallel [
+    (cb) ->
+      query =
+        email: { $exists: true }
+        $or: [
+          {ap: {$ne: 100}}
+        ]
+      update =
+        $set:
+          ap: 100
+      db.characters().updateMany query, update, (err, updated) ->
+        return cb(err) if err?
+        console.log "Updated #{updated} character records."
+        cb()
+  ], (err) ->
+    console.log err if err?
+    console.log 'AP reset complete.'
+    process.exit()

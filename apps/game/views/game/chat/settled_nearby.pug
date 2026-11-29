@@ -1,0 +1,6 @@
+.action
+  +senderLink(msg)
+  |  established the settlement of 
+  +settlementLink({ settlement_slug: msg.slug, settlement_name: msg.name })
+  | . 
+  +timestamp(msg)

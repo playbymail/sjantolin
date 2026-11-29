@@ -1,0 +1,24 @@
+#!/usr/bin/env node_modules/coffeescript/bin/coffee
+
+db = require '../../db'
+db.connect().then ->
+
+  async = require 'async'
+  commands = require '../../commands'
+  queries = require '../../queries'
+
+  fail = (err) ->
+    console.error err
+    process.exit 1
+
+  queries.all_players (err, players) ->
+    return fail(err) if err?
+
+    async.forEachOfSeries players, (p, i, cb) ->
+      commands.give.items(p, null, [{item: 'noobcake', count: 9}])
+        .then -> cb()
+        .catch cb
+    , (err) ->
+
+      return fail(err) if err?
+      process.exit 0

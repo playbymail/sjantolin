@@ -1,0 +1,37 @@
+#!/usr/bin/env node_modules/coffeescript/bin/coffee
+
+db = require '../../db'
+db.connect().then ->
+
+  Bluebird = require 'bluebird'
+  queries = require '../../queries'
+
+  Bluebird.resolve()
+
+    .then ->
+      QUERY =
+        building:
+          $exists: true
+      db.tiles().find(QUERY).toArray()
+
+    .tap (tiles) ->
+      console.log "#{tiles.length} tiles with buildings"
+
+    .each (tile) ->
+      Bluebird.resolve(tile.people)
+        .each (c) ->
+
+          Bluebird.resolve()
+            .then ->
+              queries.calculate_recovery c, tile
+            .then (recovery) ->
+              console.log "#{c.name} => #{recovery}"
+              QUERY = _id: c._id
+              UPDATE = $set: {recovery: recovery}
+              db.characters().updateOne QUERY, UPDATE
+
+    .then ->
+      process.exit 0
+    .catch (err) ->
+      console.error err
+      process.exit 1

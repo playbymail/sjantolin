@@ -1,0 +1,38 @@
+#!/usr/bin/env node_modules/coffeescript/bin/coffee
+
+db = require '../../db'
+db.connect().then ->
+
+  Bluebird = require 'bluebird'
+  data = require '../../data'
+
+  Bluebird.resolve()
+
+    .then ->
+      QUERY =
+        settlement_id: {$exists: true}
+        building: {$exists: true}
+        z: 0
+      db.tiles().find(QUERY).toArray()
+
+    .each (tile) ->
+      building = data.buildings[tile.building]
+      return unless building.interior?
+
+      QUERY =
+        x: tile.x
+        y: tile.y
+        z: 1
+      UPDATE =
+        $set:
+          settlement_id: tile.settlement_id
+          settlement_name: tile.settlement_name
+          settlement_slug: tile.settlement_slug
+      db.tiles().updateOne QUERY, UPDATE
+
+    .then ->
+      process.exit 1
+
+    .catch (err) ->
+      console.error err
+      process.exit 0

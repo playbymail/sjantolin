@@ -1,0 +1,23 @@
+div
+  mixin action_button(text, ap, key)
+    input.action.btn.btn-default.btn-sm(type='submit', value=text, data-action=(key || text.toLowerCase().replace(/\s/g, '-')), data-toggle='tooltip', data-placement='left', title=`${ap === 0 ? 0 : ap || 1} AP`)
+
+  if character.hp > 0
+    .actions
+
+      ul.nav.nav-tabs(role='tablist')
+        li.active(role='presentation'): a(href='#actions-location', aria-controls='actions-location', role='tab', data-toggle='tab') Location
+        li(role='presentation'): a(href='#actions-building', aria-controls='actions-building', role='tab', data-toggle='tab') Building
+        li(role='presentation'): a(href='#actions-target', aria-controls='actions-target', role='tab', data-toggle='tab') Target
+        li(role='presentation'): a(href='#actions-self', aria-controls='actions-self', role='tab', data-toggle='tab') Self
+
+      .tab-content
+        #actions-location.tab-pane.active(role='tabpanel')
+          include ./actions-location.pug
+        #actions-building.tab-pane(role='tabpanel')
+          include ./actions-building.pug
+        #actions-target.tab-pane(role='tabpanel')
+          include ./actions-target.pug
+        #actions-self.tab-pane(role='tabpanel')
+          include ./actions-self.pug
+

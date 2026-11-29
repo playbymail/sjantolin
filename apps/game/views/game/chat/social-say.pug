@@ -1,0 +1,8 @@
+.social(class='social-say')
+  if msg.sender_id.toString() === character._id.toString()
+    | You say, 
+  else
+    +senderLink(msg)
+    |  says, 
+  | "#{msg.text}".
+  +timestamp(msg)
