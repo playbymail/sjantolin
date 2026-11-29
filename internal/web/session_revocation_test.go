@@ -153,3 +153,56 @@ func TestProfilePasswordChangeKeepsCurrentSession(t *testing.T) {
 		t.Errorf("other session after password change: status=%d loc=%q, want redirect to /login", rec.Code, rec.Header().Get("Location"))
 	}
 }
+
+// Issue #4: removing the player a developer is possessing returns the
+// session to the developer instead of logging them out.
+func TestRemovePossessedPlayerUnpossesses(t *testing.T) {
+	env := sessionTestEnv(t)
+	devID, devCookie := registerAndLogin(t, env, "Wanda", "wanda@example.com", true)
+	registerAndLogin(t, env, "Xena", "xena@example.com", false)
+
+	rec := postForm(env.handler, "/game/dev/possess", url.Values{"target_name": {"Xena"}}, devCookie)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/game" {
+		t.Fatalf("possess: status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
+	}
+	rec = postForm(env.handler, "/game/dev/remove-player/xena", url.Values{}, devCookie)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/rankings/younguns" {
+		t.Fatalf("remove-player: status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
+	}
+
+	var sess *store.Session
+	if err := env.store.View(t.Context(), func(tx *store.Tx) error {
+		var err error
+		sess, err = tx.SessionByTokenHash(hashSessionToken(devCookie.Value), env.now)
+		return err
+	}); err != nil {
+		t.Fatalf("session after remove-player: %v (want it returned to Wanda, not deleted)", err)
+	}
+	if sess.CharacterID != devID || sess.PossessorID != 0 || !sess.Developer {
+		t.Errorf("session after remove-player = {char %d, possessor %d, dev %v}, want {char %d, possessor 0, dev true}",
+			sess.CharacterID, sess.PossessorID, sess.Developer, devID)
+	}
+	if rec := getWithCookies(env.handler, "/game/dev", devCookie); rec.Code != http.StatusOK {
+		t.Errorf("GET /game/dev after remove-player: status %d, want 200", rec.Code)
+	}
+}
+
+// A developer who removes their own character while possessing someone is
+// logged out, rather than left logged in as the possessed player.
+func TestRemovePossessorLogsOut(t *testing.T) {
+	env := sessionTestEnv(t)
+	_, devCookie := registerAndLogin(t, env, "Wanda", "wanda@example.com", true)
+	registerAndLogin(t, env, "Xena", "xena@example.com", false)
+
+	rec := postForm(env.handler, "/game/dev/possess", url.Values{"target_name": {"Xena"}}, devCookie)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/game" {
+		t.Fatalf("possess: status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
+	}
+	rec = postForm(env.handler, "/game/dev/remove-player/wanda", url.Values{}, devCookie)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/rankings/younguns" {
+		t.Fatalf("remove-player: status=%d loc=%q", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := getWithCookies(env.handler, "/game", devCookie); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login" {
+		t.Errorf("GET /game after removing possessor: status=%d loc=%q, want redirect to /login", rec.Code, rec.Header().Get("Location"))
+	}
+}

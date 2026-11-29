@@ -728,8 +728,21 @@ func (tx *Tx) DeleteCharacter(id int) error {
 
 // RemovePlayer completely deletes a player character, clearing leadership,
 // settlement membership, chat messages sent or received, and the character row.
+//
+// Sessions where a developer is possessing the player return to the
+// developer's own character instead of being deleted by the cascade, and
+// sessions where the player is possessing someone else are deleted rather
+// than left logged in as the possessed character.
+//
 // Coffee: commands/remove_player.coffee
 func (tx *Tx) RemovePlayer(id int) error {
+	if err := tx.exec(`UPDATE sessions SET character_id = possessor_id, possessor_id = NULL
+		WHERE character_id = ? AND possessor_id IS NOT NULL`, id); err != nil {
+		return err
+	}
+	if err := tx.exec("DELETE FROM sessions WHERE possessor_id = ?", id); err != nil {
+		return err
+	}
 	if err := tx.exec("UPDATE settlements SET leader_id = NULL WHERE leader_id = ?", id); err != nil {
 		return err
 	}
