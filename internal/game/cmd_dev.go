@@ -330,13 +330,19 @@ func LookupPlayer(tx *store.Tx, identifier string) (*store.Character, error) {
 }
 
 // AdminSetDeveloper sets or clears the developer flag on a player identified by
-// email, name, or slug.
+// email, name, or slug. The change applies to the player's existing sessions at
+// once; revoking also ends any possession the player is doing.
 func AdminSetDeveloper(tx *store.Tx, identifier string, dev bool) (*store.Character, error) {
 	c, err := LookupPlayer(tx, identifier)
 	if err != nil {
 		return nil, err
 	}
 	if err := tx.SetCharacterDeveloper(c.ID, dev); err != nil {
+		return nil, err
+	}
+	// Sessions copy the developer flag at login; update them so a grant or
+	// revocation takes effect immediately rather than at the next login.
+	if err := tx.SetSessionsDeveloper(c.ID, dev); err != nil {
 		return nil, err
 	}
 	c.Developer = dev
@@ -357,7 +363,8 @@ func AdminSetBanned(tx *store.Tx, identifier string, banned bool) (*store.Charac
 	return c, nil
 }
 
-// AdminChangePassword replaces a player's password hash.
+// AdminChangePassword replaces a player's password hash and logs the player out
+// of every existing session.
 //
 // Coffee: commands/change_password.coffee
 // Coffee: bin/admin/change_password
@@ -377,6 +384,10 @@ func AdminChangePassword(tx *store.Tx, identifier, password string, bcryptCost i
 		return nil, err
 	}
 	if err := tx.SetCharacterPassword(c.ID, string(hash)); err != nil {
+		return nil, err
+	}
+	// A password reset must lock out anyone already logged in with the old one.
+	if err := tx.DeleteCharacterSessions(c.ID, ""); err != nil {
 		return nil, err
 	}
 	c.PasswordHash = string(hash)

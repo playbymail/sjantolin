@@ -224,6 +224,9 @@ func (s *server) handleProfilePost(w http.ResponseWriter, r *http.Request) {
 	}
 
 	req := game.UpdateProfileRequest{BcryptCost: s.bcryptCost}
+	if v.Session != nil {
+		req.KeepSessionTokenHash = v.Session.TokenHash
+	}
 	if r.PostForm.Has("bio") {
 		val := r.PostForm.Get("bio")
 		req.Bio = &val

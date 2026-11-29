@@ -71,6 +71,33 @@ func (tx *Tx) DeleteSession(tokenHash string) error {
 	return tx.exec(`DELETE FROM sessions WHERE token_hash = ?`, tokenHash)
 }
 
+// SetSessionsDeveloper applies a change to characterID's developer flag to the
+// sessions it is logged in with, so the change takes effect without a new login.
+// Revoking also ends any possession characterID is doing: those sessions return
+// to characterID's own character.
+func (tx *Tx) SetSessionsDeveloper(characterID int, dev bool) error {
+	if !dev {
+		if err := tx.exec(`UPDATE sessions SET character_id = possessor_id, possessor_id = NULL WHERE possessor_id = ?`,
+			characterID); err != nil {
+			return err
+		}
+	}
+	return tx.exec(`UPDATE sessions SET developer = ? WHERE character_id = ? AND possessor_id IS NULL`,
+		boolInt(dev), characterID)
+}
+
+// DeleteCharacterSessions logs characterID out everywhere: it deletes every
+// session logged in as characterID, including sessions where characterID is
+// possessing another character. The session whose hash is exceptTokenHash is
+// kept; pass "" to delete them all. Sessions where a developer possesses
+// characterID belong to the developer and are not affected.
+func (tx *Tx) DeleteCharacterSessions(characterID int, exceptTokenHash string) error {
+	return tx.exec(`DELETE FROM sessions
+		WHERE ((character_id = ? AND possessor_id IS NULL) OR possessor_id = ?)
+		  AND token_hash <> ?`,
+		characterID, characterID, exceptTokenHash)
+}
+
 // DeleteExpiredSessions prunes sessions expired at or before now.
 func (tx *Tx) DeleteExpiredSessions(now time.Time) error {
 	return tx.exec(`DELETE FROM sessions WHERE expires <= ?`, unix(now))

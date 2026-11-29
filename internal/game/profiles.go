@@ -39,6 +39,10 @@ type UpdateProfileRequest struct {
 	Email      *string
 	Password   *string
 	BcryptCost int
+	// KeepSessionTokenHash names the session making the request. A password
+	// change logs the character out of every other session but keeps this one,
+	// so players who change their own password stay logged in.
+	KeepSessionTokenHash string
 }
 
 // ValidateHTTPURL ensures raw is either empty or an http:// / https:// URL with a host.
@@ -193,6 +197,9 @@ func UpdateProfile(tx *store.Tx, d *data.Data, charID int, req UpdateProfileRequ
 			return err
 		}
 		if err := tx.SetCharacterPassword(char.ID, string(hash)); err != nil {
+			return err
+		}
+		if err := tx.DeleteCharacterSessions(char.ID, req.KeepSessionTokenHash); err != nil {
 			return err
 		}
 	}
