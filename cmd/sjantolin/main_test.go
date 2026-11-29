@@ -298,3 +298,18 @@ func TestAdminSubcommands(t *testing.T) {
 		}
 	})
 }
+
+func TestPlayCommand(t *testing.T) {
+	scriptPath := filepath.Join("..", "..", "scripts", "playthrough.jsonl")
+	var stdout bytes.Buffer
+	if err := run(t.Context(), []string{"-env", "test", "play", scriptPath}, &stdout, io.Discard); err != nil {
+		t.Fatalf("play %s: %v", scriptPath, err)
+	}
+	if !strings.Contains(stdout.String(), "ok (") {
+		t.Errorf("stdout = %q, want ok summary", stdout.String())
+	}
+
+	if err := run(t.Context(), []string{"-env", "test", "play"}, io.Discard, io.Discard); err == nil {
+		t.Error("play with no script: err = nil, want error")
+	}
+}

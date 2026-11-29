@@ -1,0 +1,264 @@
+# Sjantolin end-to-end scripted playthrough.
+# Runs deterministically via: go run ./cmd/sjantolin -env agent play scripts/playthrough.jsonl
+
+{"op": "clock", "now": "2013-01-06T12:00:00Z", "comment": "Start in Spring (Year 115, Early Spring)"}
+{"op": "seed", "seed": 20260401, "comment": "Deterministic PRNG seed"}
+
+# --- 1. Bootstrap world & account lifecycle ---
+{"op": "bootstrap", "map": "shintolin.tsv", "admin": "Ecce", "email": "ecce@example.com", "password": "password", "comment": "Load all 4,466 map tiles and create Ecce"}
+{"op": "assert_player", "player": "Ecce", "developer": true, "hp": 50}
+
+{"op": "register", "player": "Alice", "email": "alice@example.com", "password": "secret", "comment": "Register Alice as a wandering player"}
+{"op": "register", "player": "Bram", "email": "bram@example.com", "password": "secret", "comment": "Register Bram as a wandering player"}
+{"op": "register", "player": "Charlie", "email": "charlie@example.com", "password": "secret", "comment": "Register Charlie"}
+{"op": "login", "email": "alice@example.com", "password": "secret", "comment": "Verify Alice login"}
+{"op": "login", "email": "alice@example.com", "password": "wrong", "expect_error": "bad_pw", "comment": "Reject wrong password"}
+
+{"op": "admin", "action": "grant-badge", "player": "Alice", "badge": "developer", "comment": "Grant badge to Alice"}
+{"op": "update_profile", "player": "Alice", "bio": "Founder of **Oakhold**.", "title": "developer", "comment": "Update Alice profile and title"}
+{"op": "assert_player", "player": "Alice", "has_badge": "developer", "has_item": "ocarina", "item_count": 1}
+
+{"op": "admin", "action": "ban", "player": "Charlie", "comment": "Ban Charlie"}
+{"op": "assert_player", "player": "Charlie", "banned": true}
+{"op": "admin", "action": "unban", "player": "Charlie", "comment": "Unban Charlie"}
+{"op": "assert_player", "player": "Charlie", "banned": false}
+
+# --- 2. Prepare a test valley and verify movement ---
+{"op": "paint", "x": 100, "y": 100, "terrain": "grassland_1", "region": "latis_plains", "comment": "Central meadow"}
+{"op": "paint", "x": 101, "y": 100, "terrain": "forest_2", "region": "latis_plains", "comment": "Eastern woods"}
+{"op": "paint", "x": 102, "y": 100, "terrain": "cliff_bottom", "region": "northern_crags", "comment": "Cliff bottom for quarrying"}
+{"op": "paint", "x": 100, "y": 101, "terrain": "river_stream", "region": "hermit_lake", "comment": "Freshwater stream for filling pots"}
+{"op": "paint", "x": 101, "y": 101, "terrain": "grassland_1", "region": "latis_plains", "comment": "Fertile meadow for farming"}
+{"op": "paint", "x": 99, "y": 100, "terrain": "grassland_1", "region": "latis_plains", "comment": "Western meadow"}
+{"op": "paint", "x": 100, "y": 99, "terrain": "grassland_1", "region": "latis_plains", "comment": "Northern meadow"}
+
+{"op": "teleport", "player": "Alice", "x": 100, "y": 100, "comment": "Place Alice in valley"}
+{"op": "teleport", "player": "Bram", "x": 100, "y": 100, "comment": "Place Bram next to Alice"}
+{"op": "teleport", "player": "Charlie", "x": 100, "y": 100, "comment": "Place Charlie next to Alice"}
+
+{"op": "move", "player": "Alice", "dir": "e", "comment": "Walk east into forest"}
+{"op": "assert_player", "player": "Alice", "x": 101, "y": 100, "z": 0}
+{"op": "move", "player": "Alice", "dir": "w", "comment": "Walk back west"}
+{"op": "assert_player", "player": "Alice", "x": 100, "y": 100, "z": 0}
+
+# --- 3. Skills, crafting, gathering, and tools ---
+{"op": "give_xp", "player": "Alice", "category": "crafter", "amount": 500}
+{"op": "give_xp", "player": "Alice", "category": "wanderer", "amount": 500}
+{"op": "give_xp", "player": "Alice", "category": "herbalist", "amount": 500}
+{"op": "give_xp", "player": "Alice", "category": "warrior", "amount": 500}
+
+{"op": "buy_skill", "player": "Alice", "skill": "hafting", "comment": "Buy hafting"}
+{"op": "buy_skill", "player": "Alice", "skill": "construction", "comment": "Buy construction"}
+{"op": "buy_skill", "player": "Alice", "skill": "trailblazing", "comment": "Buy trailblazing"}
+{"op": "buy_skill", "player": "Alice", "skill": "settling", "comment": "Buy settling"}
+{"op": "buy_skill", "player": "Alice", "skill": "lumberjack", "comment": "Buy lumberjack"}
+{"op": "buy_skill", "player": "Alice", "skill": "foraging", "comment": "Buy foraging"}
+{"op": "buy_skill", "player": "Alice", "skill": "quarrying", "comment": "Buy quarrying"}
+{"op": "buy_skill", "player": "Alice", "skill": "agriculture", "comment": "Buy agriculture"}
+{"op": "buy_skill", "player": "Alice", "skill": "herb_lore", "comment": "Buy herb_lore"}
+{"op": "buy_skill", "player": "Alice", "skill": "axe_1", "comment": "Buy axe_1"}
+{"op": "assert_player", "player": "Alice", "has_skill": "settling", "level": 11}
+
+{"op": "sell_skill", "player": "Alice", "skill": "axe_1", "comment": "Unlearn leaf skill"}
+{"op": "assert_player", "player": "Alice", "lacks_skill": "axe_1", "level": 10}
+{"op": "buy_skill", "player": "Alice", "skill": "axe_1", "comment": "Re-learn axe_1"}
+
+{"op": "give_item", "player": "Alice", "item": "stone", "count": 10}
+{"op": "give_item", "player": "Alice", "item": "flint", "count": 2}
+{"op": "give_item", "player": "Alice", "item": "stick", "count": 10}
+{"op": "action", "player": "Alice", "action": "craft", "recipe": "axe_hand", "comment": "Craft a hand axe"}
+{"op": "assert_player", "player": "Alice", "has_item": "axe_hand", "item_min": 1}
+{"op": "action", "player": "Alice", "action": "craft", "recipe": "axe_stone", "comment": "Craft a stone axe"}
+{"op": "assert_player", "player": "Alice", "has_item": "axe_stone", "item_min": 1}
+
+{"op": "action", "player": "Alice", "action": "search", "comment": "Search grassland tile"}
+{"op": "give_item", "player": "Alice", "item": "spade", "count": 1}
+{"op": "action", "player": "Alice", "action": "dig", "comment": "Dig grassland with spade"}
+
+{"op": "move", "player": "Alice", "dir": "e", "comment": "Enter forest to chop"}
+{"op": "assert_view", "player": "Alice", "has_action": "chop"}
+{"op": "action", "player": "Alice", "action": "chop", "comment": "Chop timber in forest"}
+
+{"op": "move", "player": "Alice", "dir": "e", "comment": "Move to crag to quarry"}
+{"op": "give_item", "player": "Alice", "item": "pick_bone", "count": 1}
+{"op": "assert_view", "player": "Alice", "has_action": "quarry"}
+{"op": "action", "player": "Alice", "action": "quarry", "comment": "Quarry stone on crag"}
+
+{"op": "teleport", "player": "Alice", "x": 100, "y": 101, "comment": "Move to lakeshore"}
+{"op": "give_item", "player": "Alice", "item": "pot", "count": 1}
+{"op": "assert_view", "player": "Alice", "has_action": "fill"}
+{"op": "action", "player": "Alice", "action": "fill", "comment": "Fill pot with lake water"}
+{"op": "assert_player", "player": "Alice", "has_item": "pot_water", "item_min": 1}
+
+# --- 4. Building, interior movement, storage, writing, and combat vs building ---
+{"op": "teleport", "player": "Alice", "x": 100, "y": 100}
+{"op": "replenish_ap", "player": "Alice"}
+{"op": "give_item", "player": "Alice", "item": "stick", "count": 6}
+{"op": "action", "player": "Alice", "action": "build", "building": "campfire", "comment": "Build a campfire"}
+{"op": "assert_tile", "x": 100, "y": 100, "building": "campfire", "hp_min": 20}
+
+{"op": "teleport", "player": "Alice", "x": 99, "y": 100}
+{"op": "give_item", "player": "Alice", "item": "stone", "count": 10}
+{"op": "action", "player": "Alice", "action": "build", "building": "stockpile", "comment": "Build a stockpile"}
+{"op": "assert_tile", "x": 99, "y": 100, "building": "stockpile"}
+{"op": "give_item", "player": "Alice", "item": "axe_hand", "count": 1}
+{"op": "action", "player": "Alice", "action": "write", "message": "Oakhold Supplies", "comment": "Inscribe the stockpile"}
+{"op": "assert_tile", "x": 99, "y": 100, "writing": "Oakhold Supplies"}
+{"op": "action", "player": "Alice", "action": "give_building", "item": "stone", "count": 2, "comment": "Store stones in stockpile"}
+{"op": "assert_tile", "x": 99, "y": 100, "has_item": "stone", "item_count": 2}
+{"op": "action", "player": "Alice", "action": "take_building", "item": "stone", "count": 1, "comment": "Take one stone back"}
+{"op": "assert_tile", "x": 99, "y": 100, "has_item": "stone", "item_count": 1}
+
+{"op": "action", "player": "Alice", "action": "attack_building", "item": "axe_stone", "comment": "Swing 1 at stockpile"}
+{"op": "action", "player": "Alice", "action": "attack_building", "item": "axe_stone", "comment": "Swing 2 at stockpile"}
+{"op": "assert_tile", "x": 99, "y": 100, "building": "stockpile", "hp_max": 24}
+{"op": "give_item", "player": "Alice", "item": "stone", "count": 4}
+{"op": "action", "player": "Alice", "action": "repair", "comment": "Repair stockpile"}
+{"op": "assert_tile", "x": 99, "y": 100, "building": "stockpile", "hp_min": 25}
+
+# --- 5. Farming lifecycle (Spring) ---
+{"op": "teleport", "player": "Alice", "x": 101, "y": 101}
+{"op": "replenish_ap", "player": "Alice"}
+{"op": "give_item", "player": "Alice", "item": "hoe", "count": 1}
+{"op": "give_item", "player": "Alice", "item": "wheat", "count": 12}
+{"op": "give_item", "player": "Alice", "item": "sickle_stone", "count": 1}
+{"op": "action", "player": "Alice", "action": "build", "building": "field", "comment": "Plow a field in Spring"}
+{"op": "assert_tile", "x": 101, "y": 101, "building": "field"}
+{"op": "action", "player": "Alice", "action": "field_sow", "item": "wheat", "comment": "Sow wheat (requires > 10 wheat)"}
+{"op": "action", "player": "Alice", "action": "field_water", "item": "pot_water", "comment": "Water the field"}
+{"op": "advance", "duration": "24h"}
+{"op": "tick", "group": "day", "comment": "Advance day so watered field grows"}
+{"op": "clock", "now": "2013-01-12T12:00:00Z", "comment": "Advance to Autumn harvest season"}
+{"op": "tick", "group": "day", "comment": "Second day of crop growth"}
+{"op": "replenish_ap", "player": "Alice"}
+{"op": "action", "player": "Alice", "action": "field_harvest", "item": "sickle_stone", "comment": "Harvest ripe wheat in Autumn"}
+{"op": "assert_player", "player": "Alice", "has_item": "wheat", "item_min": 5}
+
+# --- 6. Settlement founding, governance, and shrine sacrifice ---
+{"op": "teleport", "player": "Alice", "x": 100, "y": 99}
+{"op": "construct", "player": "Alice", "building": "hut", "comment": "Hut 1 near future totem"}
+{"op": "teleport", "player": "Alice", "x": 99, "y": 99}
+{"op": "paint", "x": 99, "y": 99, "terrain": "grassland_1", "region": "latis_plains"}
+{"op": "construct", "player": "Alice", "building": "hut", "comment": "Hut 2 near future totem"}
+{"op": "teleport", "player": "Alice", "x": 101, "y": 99}
+{"op": "paint", "x": 101, "y": 99, "terrain": "grassland_1", "region": "latis_plains"}
+{"op": "construct", "player": "Alice", "building": "hut", "comment": "Hut 3 near future totem"}
+
+{"op": "paint", "x": 100, "y": 97, "terrain": "grassland_1", "region": "latis_plains"}
+{"op": "teleport", "player": "Alice", "x": 100, "y": 98}
+{"op": "paint", "x": 100, "y": 98, "terrain": "grassland_1", "region": "latis_plains"}
+{"op": "replenish_ap", "player": "Alice"}
+{"op": "give_item", "player": "Alice", "item": "log", "count": 1}
+{"op": "settle", "player": "Alice", "name": "Oakhold", "comment": "Found settlement Oakhold"}
+{"op": "assert_settlement", "settlement": "Oakhold", "leader": "Alice", "destroyed": false, "members_min": 1}
+{"op": "assert_tile", "x": 100, "y": 98, "building": "totem", "settlement": "Oakhold"}
+
+{"op": "update_settlement", "settlement": "Oakhold", "motto": "Stand together", "description": "A peaceful valley settlement.", "open": true}
+{"op": "assert_settlement", "settlement": "Oakhold", "open": true}
+
+{"op": "teleport", "player": "Bram", "x": 100, "y": 98}
+{"op": "action", "player": "Bram", "action": "settlement_join", "comment": "Bram joins Oakhold at its totem"}
+{"op": "assert_player", "player": "Bram", "settlement": "Oakhold"}
+{"op": "promote", "settlement": "Oakhold", "player": "Alice", "target": "Bram", "comment": "Alice promotes Bram to full member"}
+{"op": "vote", "settlement": "Oakhold", "player": "Bram", "target": "Alice", "comment": "Bram votes for Alice"}
+
+{"op": "teleport", "player": "Charlie", "x": 100, "y": 98}
+{"op": "action", "player": "Charlie", "action": "settlement_join", "comment": "Charlie joins Oakhold as provisional"}
+{"op": "evict", "settlement": "Oakhold", "player": "Alice", "target": "Charlie", "comment": "Alice evicts provisional member Charlie"}
+{"op": "assert_player", "player": "Charlie", "settlement": "none"}
+
+{"op": "register", "player": "Dana", "email": "dana@example.com", "password": "secret", "settlement": "Oakhold", "comment": "Dana registers directly into open settlement Oakhold"}
+{"op": "assert_player", "player": "Dana", "settlement": "Oakhold"}
+{"op": "leave_settlement", "settlement": "Oakhold", "player": "Dana", "comment": "Dana leaves Oakhold"}
+{"op": "assert_player", "player": "Dana", "settlement": "none"}
+
+{"op": "teleport", "player": "Alice", "x": 100, "y": 97}
+{"op": "construct", "player": "Alice", "building": "shrine_hunter", "comment": "Place a Hunter Shrine in Oakhold"}
+{"op": "move", "player": "Alice", "dir": "enter", "comment": "Enter the Hunter Shrine"}
+{"op": "give_item", "player": "Alice", "item": "ivory_tusk", "count": 1}
+{"op": "replenish_ap", "player": "Alice"}
+{"op": "action", "player": "Alice", "action": "sacrifice", "item": "ivory_tusk", "comment": "Sacrifice ivory tusk for settlement favor"}
+{"op": "assert_settlement", "settlement": "Oakhold", "favor_min": 1}
+{"op": "move", "player": "Alice", "dir": "exit", "comment": "Exit the Hunter Shrine"}
+
+# --- 7. Chat modes and announcements ---
+{"op": "teleport", "player": "Alice", "x": 100, "y": 98}
+{"op": "teleport", "player": "Bram", "x": 100, "y": 98}
+{"op": "chat", "player": "Alice", "text": "/say Welcome to Oakhold!"}
+{"op": "chat", "player": "Alice", "text": "/shout Hear ye from the valley!"}
+{"op": "chat", "player": "Alice", "text": "/w @Bram Keep watch on the hills."}
+{"op": "chat", "player": "Alice", "text": "/me waves warmly."}
+{"op": "chat", "player": "Alice", "text": "/ooc Great playthrough so far."}
+{"op": "chat", "player": "Alice", "text": "/g Council meets at dusk."}
+{"op": "announce", "text": "Server maintenance complete."}
+{"op": "assert_message", "player": "Bram", "type": "social", "contains": "Welcome to Oakhold!"}
+{"op": "assert_message", "player": "Bram", "type": "social", "contains": "Keep watch on the hills."}
+{"op": "assert_message", "player": "Bram", "type": "social", "contains": "Council meets at dusk."}
+{"op": "assert_message", "player": "Bram", "type": "announcement", "contains": "Server maintenance complete."}
+
+# --- 8. Item transfers, interior kick_out, combat, healing, and revival ---
+{"op": "give_item", "player": "Alice", "item": "bread", "count": 2}
+{"op": "action", "player": "Alice", "action": "give_player", "target": "Bram", "item": "bread", "count": 1, "comment": "Give bread to Bram"}
+{"op": "assert_player", "player": "Bram", "has_item": "bread", "item_min": 1}
+{"op": "action", "player": "Alice", "action": "drop", "item": "bread", "count": 1, "comment": "Drop bread on tile"}
+{"op": "assert_tile", "x": 100, "y": 98, "has_item": "bread", "item_min": 1}
+
+{"op": "teleport", "player": "Alice", "x": 100, "y": 99}
+{"op": "teleport", "player": "Bram", "x": 100, "y": 99}
+{"op": "move", "player": "Alice", "dir": "enter", "comment": "Alice enters hut"}
+{"op": "move", "player": "Bram", "dir": "enter", "comment": "Bram enters hut"}
+{"op": "assert_player", "player": "Alice", "z": 1}
+{"op": "daze", "player": "Bram", "comment": "Daze Bram inside hut"}
+{"op": "action", "player": "Alice", "action": "kick_out", "target": "Bram", "comment": "Kick dazed Bram out of the hut"}
+{"op": "assert_player", "player": "Bram", "z": 0}
+{"op": "move", "player": "Alice", "dir": "exit", "comment": "Alice exits hut"}
+{"op": "assert_player", "player": "Alice", "z": 0}
+
+{"op": "give_item", "player": "Alice", "item": "poultice", "count": 1}
+{"op": "action", "player": "Alice", "action": "use_player", "target": "Bram", "item": "poultice", "comment": "Alice applies poultice so Bram can revive"}
+{"op": "assert_player", "player": "Alice", "revives_min": 1}
+{"op": "action", "player": "Bram", "action": "revive_self", "comment": "Bram accepts revival immediately"}
+{"op": "assert_player", "player": "Bram", "hp_min": 10}
+
+{"op": "give_item", "player": "Bram", "item": "honeycomb", "count": 1}
+{"op": "action", "player": "Bram", "action": "use_self", "item": "honeycomb", "comment": "Bram heals himself with a honeycomb"}
+{"op": "assert_player", "player": "Bram", "hp_min": 18}
+{"op": "action", "player": "Bram", "action": "use_self", "item": "ocarina", "comment": "Bram plays his ocarina"}
+
+{"op": "daze", "player": "Charlie"}
+{"op": "advance", "duration": "25h", "comment": "Wait past 24h self-revive cooldown"}
+{"op": "replenish_ap", "player": "Charlie"}
+{"op": "action", "player": "Charlie", "action": "revive_self", "expect_error": "Invalid Action", "comment": "Non-member cannot self-revive in foreign settlement"}
+{"op": "paint", "x": 110, "y": 100, "terrain": "grassland_1", "region": "latis_plains"}
+{"op": "teleport", "player": "Charlie", "x": 110, "y": 100, "comment": "Move Charlie to unincorporated grassland"}
+{"op": "action", "player": "Charlie", "action": "revive_self", "comment": "Charlie revives himself outside foreign settlement"}
+{"op": "assert_player", "player": "Charlie", "hp_min": 1}
+
+{"op": "teleport", "player": "Alice", "x": 100, "y": 98}
+{"op": "replenish_ap", "player": "Alice"}
+{"op": "give_item", "player": "Alice", "item": "test_weapon", "count": 1}
+{"op": "spawn_creature", "player": "Alice", "creature": "squirrel", "as": "sq1", "comment": "Spawn a squirrel to hunt"}
+{"op": "action", "player": "Alice", "action": "attack_player", "target": "sq1", "item": "test_weapon", "comment": "Hunt the squirrel"}
+{"op": "assert_message", "player": "Alice", "type": "attack", "contains": "squirrel"}
+
+{"op": "teleport", "player": "Dana", "x": 100, "y": 98}
+{"op": "action", "player": "Alice", "action": "attack_player", "target": "Dana", "item": "test_weapon", "comment": "PvP strike 1 against Dana"}
+{"op": "action", "player": "Alice", "action": "attack_player", "target": "Dana", "item": "test_weapon", "comment": "PvP strike 2 against Dana"}
+{"op": "action", "player": "Alice", "action": "attack_player", "target": "Dana", "item": "test_weapon", "comment": "PvP strike 3 against Dana"}
+{"op": "action", "player": "Alice", "action": "attack_player", "target": "Dana", "item": "test_weapon", "comment": "PvP strike 4 against Dana"}
+{"op": "action", "player": "Alice", "action": "attack_player", "target": "Dana", "item": "test_weapon", "comment": "PvP knockout strike 5 against Dana"}
+{"op": "assert_player", "player": "Alice", "kills_min": 1, "frags_min": 2}
+{"op": "assert_player", "player": "Dana", "hp": 0, "deaths_min": 1}
+
+# --- 9. Periodic ticks and rankings ---
+{"op": "advance", "duration": "10m"}
+{"op": "tick", "group": "ap", "comment": "Run 10-minute AP and creature movement tick"}
+{"op": "advance", "duration": "1h"}
+{"op": "tick", "group": "hourly", "comment": "Run hourly tick (campfires, promotions, drowning)"}
+{"op": "advance", "duration": "24h"}
+{"op": "tick", "group": "day", "comment": "Run daily tick (elections, growth, hunger, storms)"}
+
+{"op": "assert_ranking", "metric": "kills", "top": "Alice", "min_rows": 1}
+{"op": "assert_ranking", "metric": "favor", "top": "Oakhold", "min_rows": 1}
+{"op": "assert_ranking", "metric": "bigtowns", "min_rows": 1}
+{"op": "assert_ranking", "metric": "active", "dev_view": true, "min_rows": 3}

@@ -8,6 +8,7 @@
 //	sjantolin -env <environment> bootstrap [-db path] [-map name-or-file] [-admin name] [-email addr] [-password pw]
 //	sjantolin -env <environment> tick [-db path] <ap|hourly|day>
 //	sjantolin -env <environment> admin [-db path] <set-dev|unset-dev|change-password|grant-badge|ban|unban> ...
+//	sjantolin -env <environment> play [-db path] [-seed N] [-now RFC3339] [-verbose] <script.jsonl>
 //	sjantolin version
 package main
 
@@ -65,6 +66,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stderr, "  bootstrap  load the world map and create the initial developer account")
 		fmt.Fprintln(stderr, "  tick       run one tick group (ap, hourly, or day)")
 		fmt.Fprintln(stderr, "  admin      manage player accounts (set-dev, unset-dev, change-password, grant-badge, ban, unban)")
+		fmt.Fprintln(stderr, "  play       run a scripted playthrough (.jsonl)")
 		fmt.Fprintln(stderr, "  version    print the version")
 		fmt.Fprintln(stderr, "\nflags:")
 		global.PrintDefaults()
@@ -111,6 +113,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("-env %q: %w", *env, err)
 		}
 		return runAdmin(ctx, rest, stdout, stderr)
+	case "play":
+		if err := dotenv.Load(*env); err != nil {
+			return fmt.Errorf("-env %q: %w", *env, err)
+		}
+		return runPlay(ctx, rest, stdout, stderr)
 	default:
 		return fmt.Errorf("%q: %w", command, ErrUnknownCommand)
 	}
@@ -404,6 +411,76 @@ func runAdmin(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		return fmt.Errorf("admin %s: %w", sub, err)
 	}
 	_, err = fmt.Fprintln(stdout, msg)
+	return err
+}
+
+// runPlay executes a scripted JSONL playthrough against an in-memory or file-backed SQLite database.
+func runPlay(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	var db, nowStr string
+	var seed uint64
+	var verbose bool
+
+	fs := flag.NewFlagSet("sjantolin play", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "usage: sjantolin -env <environment> play [-db path] [-seed N] [-now RFC3339] [-verbose] <script.jsonl>")
+		fmt.Fprintln(stderr, "\nflags:")
+		fs.PrintDefaults()
+	}
+	fs.StringVar(&db, "db", store.Memory, "database file, or "+store.Memory+" for an in-memory database")
+	fs.Uint64Var(&seed, "seed", 1, "initial deterministic PRNG seed")
+	fs.StringVar(&nowStr, "now", "", "initial simulated UTC timestamp in RFC3339 format")
+	fs.BoolVar(&verbose, "verbose", false, "print each executed step")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return fmt.Errorf("play: expected one script path (.jsonl or - for stdin)")
+	}
+
+	var startNow time.Time
+	if nowStr != "" {
+		var err error
+		startNow, err = time.Parse(time.RFC3339, nowStr)
+		if err != nil {
+			return fmt.Errorf("play: invalid -now %q: %w", nowStr, err)
+		}
+	}
+
+	scriptPath := fs.Arg(0)
+	var r io.Reader
+	if scriptPath == "-" {
+		r = os.Stdin
+	} else {
+		f, err := os.Open(scriptPath)
+		if err != nil {
+			return fmt.Errorf("play: %w", err)
+		}
+		defer f.Close()
+		r = f
+	}
+
+	d, err := data.Load()
+	if err != nil {
+		return err
+	}
+	st, err := store.Open(db)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = st.Close() }()
+
+	res, err := game.RunPlayScript(ctx, st, d, r, game.PlayOptions{
+		Seed:    seed,
+		Now:     startNow,
+		Verbose: verbose,
+		Output:  stdout,
+	})
+	if err != nil {
+		return fmt.Errorf("play %s: %w", scriptPath, err)
+	}
+	_, err = fmt.Fprintf(stdout, "play %s: ok (%d steps, %d assertions, final=%s)\n",
+		scriptPath, res.StepsExecuted, res.Assertions, res.FinalTime.Format(time.RFC3339))
 	return err
 }
 

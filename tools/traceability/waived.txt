@@ -1,0 +1,11 @@
+# CoffeeScript files in tracked directories intentionally not ported to Go.
+# Format: <repo-relative-path> # <reason>
+
+bin/tick_day/backuphunger          # uninvoked scratch backup script; superseded by bin/tick_day/hunger
+bin/tick_day/hungertest            # uninvoked broken scratch script; see PORTING.md sections 1 and 7
+bin/tick_hunger/_tick              # empty no-op stub; hunger runs daily in bin/tick_day/hunger
+commands/index.coffee              # Node.js require-directory barrel loader; Go uses package scope
+commands/use/index.coffee          # Node.js require-directory barrel loader; Go uses package scope
+queries/all_characters.coffee      # unused dead query with zero callers in the CoffeeScript source
+queries/index.coffee               # Node.js require-directory barrel loader; Go uses package scope
+queries/tiles_in_settlement.coffee # unused dead query with zero callers in the CoffeeScript source
