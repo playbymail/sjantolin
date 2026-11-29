@@ -1,6 +1,7 @@
 # Play-through (`sjantolin play`)
 
-`sjantolin play` drives the game without a web server, calling `internal/game` directly, rendering player-facing outcomes through `internal/web`'s templates, and printing one deterministic JSON object per command. See [cmd/sjantolin/README.md](cmd/sjantolin/README.md) for the full command reference.
+`sjantolin play` drives the game without a web server, calling `internal/game` directly, rendering player-facing outcomes through `internal/web`'s templates, and printing one deterministic JSON object per command.
+See [cmd/sjantolin/README.md](cmd/sjantolin/README.md) for the full command reference.
 
 ## Running
 
