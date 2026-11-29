@@ -1,0 +1,330 @@
+/* Compiled from apps/assets/stylus/game.styl */
+
+body {
+  padding-top: 70px;
+  margin-bottom: 3em;
+}
+
+.jumbotron.page-header {
+  background-color: #908c70;
+  color: #fff;
+  padding: 18px 0;
+  text-align: center;
+}
+
+.jumbotron.page-header h1 {
+  margin-left: 0;
+}
+
+.navbar.navbar-inverse {
+  background-color: #d0d0b0;
+  background-image: none;
+  border-color: #c8c8a0;
+}
+
+.navbar.navbar-inverse .navbar-brand {
+  color: #777;
+}
+
+.navbar.navbar-inverse li a {
+  text-shadow: none;
+  color: #777;
+}
+
+.navbar.navbar-inverse .active a,
+.navbar.navbar-inverse .open a {
+  background-image: none !important;
+  background-color: #c8c8a0 !important;
+}
+
+.navbar.navbar-inverse .dropdown-menu a {
+  background-color: white !important;
+}
+
+.navbar.navbar-inverse .dropdown-menu a:hover {
+  background-color: #d0d0b0 !important;
+}
+
+.btn-default {
+  background-color: #d0d0b0;
+}
+
+select[disabled] {
+  background-color: #d0d0b0;
+}
+
+td.map {
+  border: 1px solid rgba(255, 255, 255, 0);
+  background-color: transparent;
+}
+
+td.map > div {
+  overflow: hidden;
+  max-height: 100px;
+  min-height: 100px;
+  padding-top: 8px;
+}
+
+td.map > div form {
+  margin: 0;
+  padding: 0;
+}
+
+td.map > div button {
+  text-transform: uppercase;
+  min-width: 30px;
+  margin-bottom: 3px;
+  font-weight: bold;
+}
+
+td.map > div .mapdata {
+  display: inline-block;
+  padding: 0 4px;
+}
+
+td.map > div .mapdata.feature {
+  color: #990000;
+}
+
+td.map > div .mapdata.creature {
+  color: #0000bb;
+}
+
+td.map.current > div {
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 14px;
+}
+
+.buttonlink.disabled {
+  color: #999;
+}
+
+input[type='submit'].disabled {
+  background-color: #ccc;
+  color: #666;
+  border-top: 2px solid #eee;
+  border-left: 2px solid #eee;
+  border-bottom: 2px solid #666;
+  border-right: 2px solid #666;
+}
+
+input.action {
+  font-weight: bold;
+}
+
+.error {
+  margin: 1em 0 0 0;
+  color: #990000;
+  font-weight: bold;
+}
+
+.gamebox-no-bottom {
+  border-bottom: none;
+}
+
+.locationbox > div {
+  margin: 0;
+  padding: 0;
+}
+
+.locationbox div:first-child {
+  padding-top: 8px;
+}
+
+.locationbox div:last-child {
+  padding-bottom: 8px;
+}
+
+.locationbox span.disabled {
+  color: #908c70;
+}
+
+.statsbox-bottom {
+  text-align: center;
+}
+
+.statsbox-bottom > div > span {
+  display: inline-block;
+  margin: 0 6px;
+}
+
+.statsbox-top {
+  text-align: center;
+}
+
+.statsbox-top > div {
+  display: inline-block;
+  margin: 0 10px;
+}
+
+.statsbox-top > div label {
+  display: inline-block;
+  position: relative;
+  top: -5px;
+  margin: 0 6px 0 0;
+}
+
+.statsbox-top > div .progress {
+  width: 100px;
+  display: inline-block;
+  margin: 5px 0 0 0;
+  position: relative;
+  background-image: none;
+  background-color: #d0d0b0;
+  border: 1px solid #908c70;
+}
+
+.statsbox-top > div .progress .content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100px;
+  text-align: center;
+}
+
+.flavor,
+.actions {
+  padding: 8px;
+}
+
+.flavor .writing,
+.actions .writing {
+  text-transform: uppercase;
+  font-weight: bold;
+  font-family: monospace;
+  text-align: center;
+  margin: 5px 0 0 0;
+}
+
+.actions form.action {
+  margin-bottom: 8px;
+}
+
+.actions form.action input[type='submit'] {
+  min-width: 85px;
+  margin-right: 5px;
+  padding: 0 8px;
+}
+
+.actions p.empty {
+  padding: 8px 8px 0 8px;
+}
+
+.actions .nav-tabs {
+  border: 0;
+  border-bottom: 0;
+}
+
+.actions .nav-tabs li a {
+  border: 0;
+  padding: 5px 15px;
+}
+
+.actions .nav-tabs li.active a,
+.actions .nav-tabs li.active:hover a {
+  background-color: #908c70;
+  color: #fff;
+  border: 0;
+}
+
+.actions .nav-tabs li:hover a {
+  background-color: #c8c8a0;
+  border: 0;
+}
+
+.actions .tab-content {
+  position: relative;
+  top: -1px;
+  padding: 8px;
+  background-color: #908c70;
+  color: #fff;
+}
+
+.chat {
+  padding: 0;
+}
+
+.chat .chat-entry {
+  background-color: #908c70;
+  padding: 5px;
+}
+
+.chat .chat-entry form {
+  margin: 0;
+}
+
+.chat .chat-entry form button {
+  color: #fff;
+}
+
+.chat .chat-entry .legend {
+  margin-top: 3px;
+  color: #fff;
+}
+
+.chat form {
+  padding: 5px;
+  text-align: center;
+}
+
+.chat form input[type='text'] {
+  width: 433px;
+  border: none;
+  padding: 8px 8px;
+  float: left;
+}
+
+.chat form input[type='text']:disabled {
+  background-color: #d0d0b0;
+}
+
+.chat form label {
+  margin: 0 8px;
+}
+
+.chat form label span.disabled {
+  opacity: 0.5;
+}
+
+.chat form label select {
+  font-weight: normal;
+}
+
+.chat .message {
+  margin-bottom: 3px;
+}
+
+.chat .message .announcement {
+  padding: 5px;
+  background-color: #908c70;
+  color: #fff;
+}
+
+.chat .message .social {
+  background-color: #e8e6c5;
+  padding: 5px;
+}
+
+.chat .message .social-shout {
+  font-weight: bold;
+}
+
+.chat .message .social-whisper,
+.chat .message .social-emote {
+  font-style: italic;
+}
+
+.chat .message .social-ooc .label {
+  position: relative;
+  top: -1px;
+}
+
+.chat .message .action {
+  padding: 2px 5px;
+}
+
+.chat .more {
+  background-color: #c8c8a0;
+  text-align: center;
+  padding: 8px 5px 5px 5px;
+}

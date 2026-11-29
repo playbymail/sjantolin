@@ -1,0 +1,802 @@
+/* Compiled from apps/assets/stylus/apps/game.styl (+ shared/nav.styl, shared/chat.styl) */
+
+nav.navbar-inverse {
+  background-image: linear-gradient(to bottom, #5a3410, #704114 100%);
+}
+
+nav.navbar-inverse .navbar-brand {
+  font: 1.75em 'Freckle Face', cursive;
+  padding-top: 10px;
+  color: #f8f7e8;
+}
+
+nav.navbar-inverse .navbar-nav li a {
+  color: #f8f7e8;
+}
+
+nav.navbar-inverse .navbar-nav .dropdown-menu {
+  background-color: #5f3711;
+}
+
+nav.navbar-inverse .navbar-nav .dropdown-menu li a {
+  color: #f8f7e8;
+}
+
+@media (max-width: 767px) {
+  nav.navbar-inverse .navbar-nav .dropdown-menu li a {
+    color: #f8f7e8 !important;
+  }
+}
+
+nav.navbar-inverse .navbar-nav .dropdown-menu li:hover {
+  background-color: #f7f6e4;
+  color: #5f3711;
+}
+
+nav.navbar-inverse .navbar-nav .dropdown-menu li:hover a {
+  color: #5f3711;
+}
+
+@media (max-width: 767px) {
+  nav.navbar-inverse .navbar-nav .dropdown-menu li:hover {
+    background-color: #f7f6e4 !important;
+  }
+  nav.navbar-inverse .navbar-nav .dropdown-menu li:hover a {
+    color: #5f3711 !important;
+  }
+}
+
+nav.navbar-inverse .navbar-nav .dropdown-menu li.dropdown-header,
+nav.navbar-inverse .navbar-nav .dropdown-menu li.dropdown-header:hover {
+  background-color: #5f3711;
+  color: #f8f7e8;
+  text-transform: uppercase;
+  text-decoration: underline;
+  font-size: 10px;
+}
+
+@media (max-width: 767px) {
+  nav.navbar-inverse .navbar-nav .dropdown-menu li.dropdown-header,
+  nav.navbar-inverse .navbar-nav .dropdown-menu li.dropdown-header:hover {
+    background-color: #5f3711 !important;
+    color: #f8f7e8 !important;
+    text-transform: uppercase !important;
+    text-decoration: underline !important;
+    font-size: 10px !important;
+  }
+}
+
+.chat-nav {
+  margin-bottom: 1.5em;
+}
+
+.chat .chat-entry input[type=text] {
+  display: inline-block;
+}
+
+.chat .chat-entry .legend label {
+  margin-right: 0.5em;
+}
+
+.chat.chat-history .jumbotron {
+  padding: 1em 0;
+}
+
+.chat.chat-history .jumbotron input[type=text] {
+  width: 20em;
+}
+
+@media (min-width: 768px) {
+  .chat.chat-history .jumbotron input[type=text] {
+    width: 45em;
+  }
+}
+
+@media (min-width: 992px) {
+  .chat.chat-history .jumbotron input[type=text] {
+    width: 62em;
+  }
+}
+
+@media (min-width: 1200px) {
+  .chat.chat-history .jumbotron input[type=text] {
+    width: 70em;
+  }
+}
+
+.chat.chat-history .jumbotron button {
+  color: #f8f7e8;
+}
+
+.chat .messages {
+  background-color: white;
+  border-radius: 0.5em;
+  margin-bottom: 2em;
+  padding: 1em;
+}
+
+.chat .messages .message {
+  margin-bottom: 0.5em;
+}
+
+.chat .messages .message > div {
+  padding: 0.5em;
+  border-radius: 0.5em;
+}
+
+.chat .messages .message .action span.target {
+  color: black;
+  border-bottom: 1px dotted #000;
+  text-transform: lowercase;
+}
+
+.chat .messages .message .action span.damage,
+.chat .messages .message .action span.knockout {
+  color: red;
+  font-weight: bold;
+}
+
+.chat .messages .message .action span.heal,
+.chat .messages .message .action span.revive {
+  color: #1bc05a;
+  font-weight: bold;
+}
+
+.chat .messages .message .action span.missed {
+  color: black;
+  font-weight: bold;
+  font-style: italic;
+}
+
+.chat .messages .message .announcement {
+  background-color: #5f3711;
+  color: #f8f7e8;
+}
+
+.chat .messages .message .announcement a {
+  color: #f8f7e8;
+  text-decoration: underline;
+}
+
+.chat .messages .message .announcement hr {
+  margin: 0.5em 0;
+}
+
+.chat .messages .message .social {
+  background-color: #f7f6e4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat .messages .message .social-shout {
+  font-weight: bold;
+}
+
+.chat .messages .message .social-whisper,
+.chat .messages .message .social-emote {
+  font-style: italic;
+}
+
+.chat .messages .message .social-ooc .label {
+  position: relative;
+  top: -1px;
+}
+
+.chat .messages .message .time {
+  font-size: 10px;
+  font-weight: normal;
+  font-style: normal;
+}
+
+.game .chat {
+  background-color: white;
+  border-radius: 0.5em;
+  margin-bottom: 0;
+}
+
+.game .chat form {
+  padding: 1em 1em 0 1em;
+}
+
+.game .chat form .form-group {
+  margin-bottom: 6px;
+}
+
+.game .chat form .form-group input[type=text] {
+  width: 19.5em;
+}
+
+@media (min-width: 768px) {
+  .game .chat form .form-group input[type=text] {
+    width: 19.5em;
+  }
+}
+
+@media (min-width: 992px) {
+  .game .chat form .form-group input[type=text] {
+    width: 27em;
+  }
+}
+
+@media (min-width: 1200px) {
+  .game .chat form .form-group input[type=text] {
+    width: 34em;
+  }
+}
+
+.game .chat .messages {
+  margin-bottom: 0;
+}
+
+body {
+  padding-top: 51px;
+  margin-bottom: 2em;
+}
+
+.statsbox-top {
+  text-align: center;
+  margin-bottom: 1em;
+  background-color: #92541a;
+  color: #f8f7e8;
+  width: 100%;
+  padding: 0.5em 0 0.25em 0;
+}
+
+.statsbox-top .stat {
+  margin: 0 1em;
+  display: inline-block;
+  text-align: right;
+  width: 140px;
+}
+
+.statsbox-top .stat label,
+.statsbox-top .stat .progress {
+  display: inline-block;
+  height: 20px;
+  margin: 0;
+}
+
+.statsbox-top .stat label {
+  position: relative;
+  top: -4px;
+  margin-right: 0.5em;
+}
+
+.statsbox-top .stat .progress {
+  position: relative;
+  width: 75px;
+  background-image: none;
+  background-color: #5f3711;
+}
+
+.statsbox-top .stat .progress .content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 75px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  padding-top: 2px;
+}
+
+@media (min-width: 768px) {
+  .statsbox-top .stat {
+    width: 150px;
+  }
+  .statsbox-top .stat .progress {
+    width: 85px;
+  }
+  .statsbox-top .stat .progress .content {
+    width: 85px;
+  }
+}
+
+@media (min-width: 992px) {
+  .statsbox-top .stat {
+    width: 200px;
+  }
+  .statsbox-top .stat .progress {
+    width: 135px;
+  }
+  .statsbox-top .stat .progress .content {
+    width: 135px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .statsbox-top .stat {
+    width: 250px;
+  }
+  .statsbox-top .stat .progress {
+    width: 185px;
+  }
+  .statsbox-top .stat .progress .content {
+    width: 185px;
+  }
+}
+
+.dazed form,
+.join-settlement form {
+  margin-top: 0.5em;
+}
+
+.map {
+  text-align: center;
+  margin-bottom: 1em;
+}
+
+.map .location {
+  background-color: #5f3711;
+  color: #f8f7e8;
+  padding: 1em;
+  border-radius: 0.5em;
+  text-align: center;
+  margin-bottom: 1em;
+}
+
+.map .location h1 {
+  font: 1.75em 'Freckle Face', cursive;
+  margin: 0 0 0.25em 0;
+}
+
+.map .location h1 a {
+  color: #f8f7e8;
+}
+
+.map .location h1 .disabled {
+  color: #a35e1d;
+}
+
+.map .location h2 {
+  font-size: 1em;
+  margin: 0;
+}
+
+.map .location h2 a {
+  color: #f8f7e8;
+}
+
+.map .flavor {
+  margin-bottom: 1em;
+}
+
+.map .map-table {
+  display: inline-block;
+  border: 1px solid #eab889;
+  border-radius: 0.8em;
+  overflow: hidden;
+}
+
+.map .map-table table {
+  margin: 0 auto;
+}
+
+.map .map-table table.season-spring td.map {
+  background-color: yellow;
+}
+
+.map .map-table table.season-spring td.map > .terrain {
+  background-image: none !important;
+  opacity: 0.7;
+}
+
+.map .map-table table.season-spring td.map.no-season > .terrain {
+  opacity: 1;
+}
+
+.map .map-table table.season-summer td.map > .terrain {
+  background-image: none !important;
+}
+
+.map .map-table table.season-summer td.map.no-season > .terrain {
+  opacity: 1;
+}
+
+.map .map-table table.season-autumn td.map {
+  background-color: brown;
+}
+
+.map .map-table table.season-autumn td.map > .terrain {
+  background-image: none !important;
+  opacity: 0.7;
+}
+
+.map .map-table table.season-autumn td.map.no-season > .terrain {
+  opacity: 1;
+}
+
+.map .map-table table.season-winter td.map {
+  background-color: white;
+}
+
+.map .map-table table.season-winter td.map > .terrain {
+  background-image: none !important;
+  opacity: 0.7;
+}
+
+.map .map-table table.season-winter td.map.no-season > .terrain {
+  opacity: 1;
+}
+
+.map .map-table table tr:last-child td.map {
+  border-bottom: none;
+}
+
+.map .map-table table tr td.map {
+  position: relative;
+  border-right: 1px solid #999;
+  border-bottom: 1px solid #999;
+  width: 70px;
+  height: 70px;
+  background-size: 70px 70px;
+  background-repeat: no-repeat;
+  text-align: center;
+}
+
+.map .map-table table tr td.map:last-child {
+  border-right: none;
+}
+
+.map .map-table table tr td.map.current > .content {
+  box-shadow: inset 0 0 6px 4px #704114;
+}
+
+.map .map-table table tr td.map > .terrain {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.map .map-table table tr td.map > .content {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  max-height: 70px;
+  min-height: 70px;
+  padding-top: 8px;
+  line-height: 1em;
+}
+
+.map .map-table table tr td.map > .content form {
+  margin: 0;
+  padding: 0;
+}
+
+.map .map-table table tr td.map > .content button {
+  text-transform: uppercase;
+  min-width: 30px;
+  margin-bottom: 3px;
+  font-weight: bold;
+}
+
+.map .map-table table tr td.map > .content .mapdata {
+  display: inline-block;
+  padding: 1px 4px;
+  background-color: #5f3711;
+  border-radius: 3px;
+  color: #f8f7e8;
+  font-size: 11px;
+  overflow: hidden;
+  max-width: 62px;
+}
+
+@media (min-width: 768px) {
+  .map .map-table table tr td.map {
+    width: 70px;
+    height: 70px;
+    background-size: 70px 70px;
+  }
+  .map .map-table table tr td.map > .content {
+    max-height: 70px;
+    min-height: 70px;
+  }
+}
+
+@media (min-width: 992px) {
+  .map .map-table table tr td.map {
+    width: 90px;
+    height: 90px;
+    background-size: 90px 90px;
+  }
+  .map .map-table table tr td.map > .content {
+    max-height: 90px;
+    min-height: 90px;
+  }
+  .map .map-table table tr td.map > .content .mapdata {
+    max-width: 82px;
+  }
+}
+
+.statsbox-bottom {
+  padding: 1em;
+  clear: right;
+}
+
+.statsbox-bottom dl {
+  width: 180px;
+}
+
+.statsbox-bottom dl dt {
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statsbox-bottom h2 {
+  margin: 0 0 0.5em 0;
+}
+
+.statsbox-bottom h2 .title {
+  font: 0.75em 'Freckle Face', cursive;
+}
+
+.statsbox-bottom h2 .label {
+  font-size: 11px;
+  position: relative;
+  top: -4px;
+}
+
+.statsbox-bottom > div {
+  margin-bottom: 1.5em;
+}
+
+.statsbox-bottom > div a.btn {
+  margin-top: 1em;
+}
+
+.statsbox-bottom ul,
+.statsbox-bottom ul li {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.flavor {
+  text-align: left;
+  margin-bottom: 1.5em;
+}
+
+.flavor .writing {
+  font: 1.75em 'Freckle Face', cursive;
+  text-transform: uppercase;
+  text-align: center;
+  margin: 5px 0 0 0;
+}
+
+.flavor .alerts {
+  margin-top: 1em;
+}
+
+.flavor .label {
+  position: relative;
+  top: -2px;
+}
+
+.actions {
+  margin-bottom: 1.5em;
+}
+
+.actions .tab-content {
+  background-color: white;
+  border-left: 1px solid #ddd;
+  border-bottom: 1px solid #ddd;
+  border-right: 1px solid #ddd;
+  padding: 1em;
+}
+
+.actions .tab-content form.action {
+  margin-bottom: 0.5em;
+}
+
+.actions .tab-content form.action input[type=submit] {
+  margin-right: 6px;
+  position: relative;
+  top: -1px;
+  min-width: 60px;
+}
+
+.actions .tab-content form.action .form-control {
+  display: inline-block;
+  width: auto;
+}
+
+.actions .tab-content form.action select {
+  max-width: 180px;
+}
+
+.actions .tab-content form.action span {
+  display: inline-block;
+  margin: 0 6px;
+}
+
+.actions .tab-content form.action:last-child {
+  margin-bottom: 0;
+}
+
+.actions .tab-content p.empty {
+  margin: 0.5em 0;
+  text-align: center;
+  color: #ccc;
+}
+
+.actions .progress.building-hp,
+.actions .progress.building-occupancy {
+  position: relative;
+  width: 100%;
+  background-image: none;
+  background-color: #333;
+}
+
+.actions .progress.building-hp .content,
+.actions .progress.building-occupancy .content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.skills-page {
+  margin-top: 1em;
+}
+
+.skills-page h2 {
+  font: 1.75em 'Freckle Face', cursive;
+  margin: 0;
+}
+
+.skills-page h3 {
+  font-size: 1em;
+  margin: 0 0 1em 0;
+}
+
+.skills-page .progress {
+  position: relative;
+  width: 100%;
+  background-color: #333;
+  background-image: none;
+}
+
+.skills-page .progress .content {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  text-align: center;
+}
+
+.skills-page p.cost {
+  font-size: 11px;
+}
+
+.skills-page ul.skills {
+  padding-left: 0;
+}
+
+.skills-page ul.skills.rank-0 {
+  margin-top: 1em;
+}
+
+.skills-page ul.skills .skill {
+  margin-top: 1em;
+  list-style: none;
+}
+
+.skills-page ul.skills .skill .content {
+  border: 1px solid #341e09;
+  border-radius: 0.5em;
+  padding: 0.5em;
+}
+
+.skills-page ul.skills .skill .content p {
+  font-size: 11px;
+}
+
+.skills-page ul.skills .skill .content p.requirement {
+  color: red;
+  font-weight: bold;
+}
+
+.skills-page ul.skills .skill .content input.disabled {
+  color: #333;
+}
+
+.skills-page ul.skills .skill.purchased > .content {
+  background-color: #5f3711;
+  color: #f8f7e8;
+}
+
+.skills-page ul.skills .skill.not-purchasable {
+  display: none;
+}
+
+.skills-page ul.skills .skill.not-purchasable .content {
+  border: none;
+  opacity: 0.5;
+}
+
+.skills-page ul.skills .skill form,
+.skills-page ul.skills .skill .buttons {
+  text-align: center;
+}
+
+.jumbotron.settle {
+  padding: 1em 0 2em 0;
+  text-align: center;
+}
+
+.jumbotron.settle h1 {
+  font: 4em 'Freckle Face', cursive;
+  margin: 0;
+}
+
+.jumbotron.settle h2 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.jumbotron.settle h2 a {
+  color: #f8f7e8;
+}
+
+.settle-message {
+  margin-top: 1.5em;
+}
+
+.settle-message form {
+  margin-top: 1em;
+}
+
+table.terrains td {
+  height: 100px;
+  text-align: center;
+}
+
+table.terrains td.terrain_id {
+  text-align: right;
+}
+
+table.terrains td.bgcolor {
+  background-image: none !important;
+}
+
+ul.dev-buttons {
+  padding: 0;
+  list-style-type: none;
+}
+
+ul.dev-buttons li {
+  display: inline-block;
+  margin-right: 1em;
+}
+
+ul.dev-buttons li:last-child {
+  margin-right: 0;
+}
+
+.dazed-countdown {
+  width: auto;
+  display: inline-block;
+  transform-origin: 0 0;
+  transform: scale(1);
+  -ms-transform: scale(1);
+  -webkit-transform-origin: 0 0;
+  -webkit-transform: scale(1);
+  -o-transform-origin: 0 0;
+  -o-transform: scale(1);
+  -moz-transform-origin: 0 0;
+  -moz-transform: scale(1);
+}
+
+.dazed-countdown .flip-clock-label {
+  display: none;
+}

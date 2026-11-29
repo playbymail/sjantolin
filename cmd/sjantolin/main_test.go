@@ -1,0 +1,192 @@
+// Copyright (c) 2026 Michael D Henderson.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/playbymail/sjantolin"
+	"github.com/playbymail/sjantolin/internal/dotenv"
+)
+
+// syncBuffer is a bytes.Buffer that the server goroutine can write to while
+// the test reads it.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func TestVersion(t *testing.T) {
+	var stdout bytes.Buffer
+	// No -env: printing the version must not need an environment.
+	if err := run(t.Context(), []string{"version"}, &stdout, io.Discard); err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	if got, want := strings.TrimSpace(stdout.String()), sjantolin.Version().String(); got != want {
+		t.Errorf("version = %q, want %q", got, want)
+	}
+}
+
+func TestRunErrors(t *testing.T) {
+	t.Setenv("PBEM_ENV", "")
+	for _, tc := range []struct {
+		name string
+		args []string
+		want error
+	}{
+		{"no environment", nil, dotenv.ErrMissingEnvironment},
+		{"unknown environment", []string{"-env", "staging"}, dotenv.ErrUnknownEnvironment},
+		{"unknown command", []string{"-env", "test", "frobnicate"}, ErrUnknownCommand},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := run(t.Context(), tc.args, io.Discard, io.Discard)
+			if !errors.Is(err, tc.want) {
+				t.Errorf("err = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestParseServeFlags(t *testing.T) {
+	t.Run("defaults come from the environment", func(t *testing.T) {
+		t.Setenv("SJANTOLIN_HOST", "example.test")
+		t.Setenv("SJANTOLIN_PORT", "1234")
+		t.Setenv("SJANTOLIN_DATABASE", "tmp/x.db")
+		t.Setenv("SJANTOLIN_TRUST_PROXY", "true")
+		cfg, err := parseServeFlags(nil, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := serveConfig{addr: "example.test:1234", db: "tmp/x.db", trustProxy: true}
+		if cfg != want {
+			t.Errorf("cfg = %+v, want %+v", cfg, want)
+		}
+	})
+	t.Run("flags override the environment", func(t *testing.T) {
+		t.Setenv("SJANTOLIN_HOST", "example.test")
+		t.Setenv("SJANTOLIN_PORT", "1234")
+		t.Setenv("SJANTOLIN_DATABASE", "tmp/x.db")
+		t.Setenv("SJANTOLIN_TRUST_PROXY", "true")
+		cfg, err := parseServeFlags(
+			[]string{"-addr", ":9", "-db", "y.db", "-trust-proxy=false"}, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := serveConfig{addr: ":9", db: "y.db", trustProxy: false}
+		if cfg != want {
+			t.Errorf("cfg = %+v, want %+v", cfg, want)
+		}
+	})
+	t.Run("built-in defaults", func(t *testing.T) {
+		for _, k := range []string{"SJANTOLIN_HOST", "SJANTOLIN_PORT", "SJANTOLIN_DATABASE", "SJANTOLIN_TRUST_PROXY"} {
+			t.Setenv(k, "")
+		}
+		cfg, err := parseServeFlags(nil, io.Discard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := serveConfig{addr: "localhost:8080", db: "sjantolin.db", trustProxy: false}
+		if cfg != want {
+			t.Errorf("cfg = %+v, want %+v", cfg, want)
+		}
+	})
+	t.Run("bad trust-proxy variable is an error", func(t *testing.T) {
+		t.Setenv("SJANTOLIN_TRUST_PROXY", "maybe")
+		if _, err := parseServeFlags(nil, io.Discard); err == nil {
+			t.Error("err = nil, want an error")
+		}
+	})
+	t.Run("stray argument is an error", func(t *testing.T) {
+		if _, err := parseServeFlags([]string{"extra"}, io.Discard); err == nil {
+			t.Error("err = nil, want an error")
+		}
+	})
+}
+
+// TestServe starts the server on a free port, fetches static files over
+// real HTTP, and checks that cancelling the context shuts it down cleanly.
+func TestServe(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	var stderr syncBuffer
+	done := make(chan error, 1)
+	go func() {
+		done <- run(ctx, []string{"-env", "test", "serve", "-addr", "127.0.0.1:0"}, io.Discard, &stderr)
+	}()
+
+	const marker = "listening on "
+	var base string
+	deadline := time.Now().Add(5 * time.Second)
+	for base == "" {
+		select {
+		case err := <-done:
+			t.Fatalf("server exited early: %v\n%s", err, stderr.String())
+		default:
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("server did not start:\n%s", stderr.String())
+		}
+		if _, after, ok := strings.Cut(stderr.String(), marker); ok {
+			if line, _, ok := strings.Cut(after, "\n"); ok {
+				base = line
+				break
+			}
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	for _, path := range []string{
+		"/healthz",
+		"/css/default.css",
+		"/game/css/game2.css",
+		"/game/css/tiles.css",
+		"/tiles/p_grass.jpg",
+		"/images/cave_art.jpg",
+	} {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatalf("GET %s: %v", path, err)
+		}
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("GET %s: status = %d, want 200", path, resp.StatusCode)
+		}
+	}
+
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("run returned %v after cancel, want nil", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("server did not stop after cancel")
+	}
+}

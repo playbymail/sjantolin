@@ -1,0 +1,67 @@
+# CLAUDE.md
+
+This file provides guidance to coding agents working in this repository.
+
+## Read these first
+
+- @WORKFLOW.md — binding rules for agents: priorities, the `agent` environment, checks, versioning, git workflow.
+  Follow it exactly.
+- @TOOLING.md — when to build a tool instead of running shell commands, and how a tool should behave.
+- `PORTING.md` — the plan for porting Sjantolin from CoffeeScript/Node/MongoDB to Go/SQLite: package layout, route and code mapping, design decisions, phases, and known quirks.
+  Read the relevant section before changing a rule.
+
+## What this repository is
+
+Sjantolin (`github.com/playbymail/sjantolin`) is a fork of `github.com/JohnJuraz/shintolin-1` (a CoffeeScript/Express/MongoDB/Pug/Stylus port of Shintolin) being ported to a single Go binary following the architecture and conventions of `../shintolin`.
+
+Current status:
+- **Phase 1 (Skeleton):** `go.mod`, `version.go`, `internal/cerrs`, `internal/dotenv`, `internal/web` (serving `/healthz`, compiled CSS from Stylus, and embedded static files from `apps/assets/public/`), and `cmd/sjantolin` (`serve` and `version`).
+- **Phases 2–8:** Planned in `PORTING.md` section 6. The original CoffeeScript source remains in the repository until cutover (Phase 8).
+
+## Commands
+
+```sh
+go vet ./...
+go test ./...
+go test ./internal/dotenv -run TestName      # a single test
+go run ./cmd/sjantolin version               # print version (needs no -env)
+go run ./cmd/sjantolin -env agent            # serve; always -env agent
+```
+
+Both `go vet ./...` and `go test ./...` must pass before committing any change to Go code, `go.mod` or `go.sum`, and such a commit must also bump `version.go`.
+Build outputs and scratch files go under `tmp/` (create it with `mkdir -p tmp`), never the repository root.
+
+## The CoffeeScript original
+
+The CoffeeScript source is the specification of the port:
+- `server.js`, `clock.js`, `time.js`, `config.coffee`, `db.coffee`, `skill_tree.coffee` — core runtime, calendar, config, skill tree.
+- `data/` — static game data (`badges`, `buildings`, `creatures`, `items`, `regions`, `skills`, `terrains`), `actions/`, `release-notes/`, `sotg/`, `map-backups/`.
+- `commands/` — state-changing game commands.
+- `queries/` — read queries, calculations, loot tables, rankings.
+- `apps/{website,game,manage}/` — Express routes, middleware, and Pug templates.
+- `apps/assets/` — Stylus stylesheets and static public files.
+- `bin/tick_{ap,hourly,day}/`, `bin/dev/`, `bin/admin/` — periodic tick scripts and admin/bootstrap tools.
+
+Surprising behavior found in the CoffeeScript is recorded in `PORTING.md` section 7 with a decision.
+
+## The Go port
+
+Layout (`PORTING.md` section 2): `cmd/sjantolin`, then `internal/cerrs`, `internal/dotenv`, `internal/data`, `internal/store`, `internal/game` (rules; no HTTP, no SQL strings), `internal/web` (handlers, templates, static files).
+`game` depends on `data` and `store`; `web` depends on `game`.
+
+Conventions to keep:
+
+- A Go function ported from CoffeeScript names its source file in a `Coffee:` line of its doc comment (e.g., `Coffee: commands/move.coffee`).
+- Surprising CoffeeScript behavior is recorded in `PORTING.md` section 7 with a decision.
+  Fix crashes and security holes; preserve anything that affects game balance.
+- The clock and random source are injected, so tests run with a fixed time and seed.
+- Preserve existing URL paths (`/`, `/game`, `/game/actions/...`, `/manage/...`, `/css/...`, etc.) so links, CSS, and client JS work unchanged.
+- Sentinel errors are untyped constants of type `cerrs.Error` (see `internal/dotenv` for the pattern).
+- Use `zombiezen.com/go/sqlite` for SQLite storage (`store.Open(store.Memory)` for in-memory tests/scripts), with all times stored as Unix UTC seconds passed from Go.
+- `http.CrossOriginProtection` wraps the mux; every state-changing endpoint must be a `POST`.
+- Markdown (bios, settlement descriptions, release notes, SotG) is rendered with `github.com/yuin/goldmark` with raw HTML disabled.
+- Go files start with the copyright and `SPDX-License-Identifier: AGPL-3.0-or-later` header used in `version.go`.
+
+Environment files are loaded by `internal/dotenv`, highest precedence first: `.env.{env}.local`, `.env.local`, `.env.{env}`, `.env`.
+The real process environment always wins, and a variable that is already set is never overwritten.
+Settings use the `SJANTOLIN_` prefix.
