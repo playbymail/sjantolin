@@ -255,22 +255,22 @@ func ExecuteAction(tx *store.Tx, d *data.Data, now time.Time, rng *Rand, charID 
 		if avail.Drop == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execDrop()
+		return ctx.execWithAP(0, ctx.execDrop)
 	case "give_player":
 		if avail.GivePlayer == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execGivePlayer()
+		return ctx.execWithAP(0, ctx.execGivePlayer)
 	case "give_building":
 		if avail.GiveBuilding == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execGiveBuilding()
+		return ctx.execWithAP(0, ctx.execGiveBuilding)
 	case "take_building":
 		if avail.TakeBuilding == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execTakeBuilding()
+		return ctx.execWithAP(0, ctx.execTakeBuilding)
 	case "write":
 		if avail.Write == nil {
 			return ActionResult{}, userError("Invalid Action")
@@ -305,37 +305,40 @@ func ExecuteAction(tx *store.Tx, d *data.Data, now time.Time, rng *Rand, charID 
 		if avail.Craft == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execCraft()
+		return ctx.execWithAP(0, ctx.execCraft)
 	case "build":
 		if avail.Build == nil {
 			return ActionResult{}, userError("Invalid Action")
+		}
+		if err := ctx.admit(); err != nil {
+			return ActionResult{}, err
 		}
 		return ctx.execBuild()
 	case "repair":
 		if avail.Repair == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execRepair()
+		return ctx.execWithAP(0, ctx.execRepair)
 	case "chop":
 		if avail.Chop == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execChop()
+		return ctx.execWithAP(0, ctx.execChop)
 	case "quarry":
 		if avail.Quarry == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execQuarry()
+		return ctx.execWithAP(0, ctx.execQuarry)
 	case "sacrifice":
 		if avail.Sacrifice == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execSacrifice()
+		return ctx.execWithAP(0, ctx.execSacrifice)
 	case "dig":
 		if avail.Dig == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execDig()
+		return ctx.execWithAP(0, ctx.execDig)
 	case "fill":
 		if avail.Fill == nil {
 			return ActionResult{}, userError("Invalid Action")
@@ -345,17 +348,17 @@ func ExecuteAction(tx *store.Tx, d *data.Data, now time.Time, rng *Rand, charID 
 		if avail.FieldSow == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execFieldSow()
+		return ctx.execWithAP(0, ctx.execFieldSow)
 	case "field_water":
 		if avail.FieldWater == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execFieldWater()
+		return ctx.execWithAP(0, ctx.execFieldWater)
 	case "field_harvest":
 		if avail.FieldHarvest == nil {
 			return ActionResult{}, userError("Invalid Action")
 		}
-		return ActionResult{}, ctx.execFieldHarvest()
+		return ctx.execWithAP(0, ctx.execFieldHarvest)
 	case "settlement_join":
 		if avail.SettlementJoin == nil {
 			return ActionResult{}, userError("Invalid Action")
@@ -376,9 +379,25 @@ func ExecuteAction(tx *store.Tx, d *data.Data, now time.Time, rng *Rand, charID 
 	}
 }
 
+// admit calls params.Admit, if set, once the action has passed its
+// availability, daze, and AP checks and immediately before it runs.
+//
+// Coffee: apps/game/routes/actions.coffee
+func (c *actionContext) admit() error {
+	if c.params.Admit == nil {
+		return nil
+	}
+	return c.params.Admit()
+}
+
+// execWithAP checks that the character has ap AP, admits the action, runs fn,
+// and charges ap on success. An ap of 0 skips the AP check and charge.
 func (c *actionContext) execWithAP(ap int, fn func() error) (ActionResult, error) {
 	if ap > 0 && c.char.APMilli < ap*1000 {
 		return ActionResult{}, userError("You don't have enough AP.")
+	}
+	if err := c.admit(); err != nil {
+		return ActionResult{}, err
 	}
 	if err := fn(); err != nil {
 		return ActionResult{}, err

@@ -201,3 +201,97 @@ func TestSkillsHandlersGetBuySell(t *testing.T) {
 		t.Fatalf("POST sell skill: status=%d loc=%q", res.Code, res.Header().Get("Location"))
 	}
 }
+
+// TestRefusedRequestsDoNotUseCooldowns covers issue #3: requests refused for an
+// unknown direction, an unavailable action, daze, or lack of AP must not record
+// the move, action, or attack_building cooldowns.
+func TestRefusedRequestsDoNotUseCooldowns(t *testing.T) {
+	env := newWebsiteTestEnv(t)
+
+	var aliceID int
+	err := env.store.Update(t.Context(), func(tx *store.Tx) error {
+		for y := 9; y <= 11; y++ {
+			for x := 9; x <= 12; x++ {
+				if err := tx.UpsertTile(x, y, 0, "grassland_1", "westwood"); err != nil {
+					return err
+				}
+			}
+		}
+		if err := tx.SetTileBuilding(12, 10, 0, "hut", 35, false); err != nil {
+			return err
+		}
+		var err error
+		aliceID, err = tx.CreateCharacter(store.NewCharacter{
+			Slug: "alice", Name: "Alice", Email: "alice@example.com", X: 10, Y: 10, Z: 0, Now: env.now,
+		})
+		if err != nil {
+			return err
+		}
+		return tx.AddCharacterItem(aliceID, "axe_stone", 1)
+	})
+	if err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	cookie := loginTestCookie(t, env, aliceID, false)
+
+	expect := func(step, path string, form url.Values, want string) {
+		t.Helper()
+		res := postForm(env.handler, path, form, cookie)
+		loc := res.Header().Get("Location")
+		if res.Code != http.StatusSeeOther {
+			t.Fatalf("%s: status=%d loc=%q", step, res.Code, loc)
+		}
+		if want == "" {
+			if loc != "/game" {
+				t.Fatalf("%s: want success, loc=%q", step, loc)
+			}
+		} else if !strings.Contains(loc, want) {
+			t.Fatalf("%s: want %q in loc=%q", step, want, loc)
+		}
+	}
+	setChar := func(hp, apMilli int) {
+		t.Helper()
+		if err := env.store.Update(t.Context(), func(tx *store.Tx) error {
+			if err := tx.SetCharacterHP(aliceID, hp, nil); err != nil {
+				return err
+			}
+			return tx.SetCharacterAP(aliceID, apMilli)
+		}); err != nil {
+			t.Fatalf("set hp/ap: %v", err)
+		}
+	}
+
+	// An unknown direction does not use the move cooldown.
+	expect("move north", "/game/move/north", nil, "Invalid+direction")
+	expect("move e after bad direction", "/game/move/e", nil, "")
+
+	// An unavailable action (no building here) uses neither cooldown.
+	env.now = env.now.Add(2 * time.Second)
+	expect("attack_building without building", "/game/actions/attack_building", url.Values{"item": {"axe_stone"}}, "Invalid+Action")
+	expect("search after invalid action", "/game/actions/search", nil, "")
+
+	// A dazed character's refused action does not use the action cooldown.
+	env.now = env.now.Add(2 * time.Second)
+	setChar(0, 100_000)
+	expect("search while dazed", "/game/actions/search", nil, "dazed")
+	setChar(50, 100_000)
+	expect("search after dazed refusal", "/game/actions/search", nil, "")
+
+	// An action refused for lack of AP does not use the action cooldown.
+	env.now = env.now.Add(2 * time.Second)
+	setChar(50, 0)
+	expect("search without AP", "/game/actions/search", nil, "enough+AP")
+	setChar(50, 100_000)
+	expect("search after AP refusal", "/game/actions/search", nil, "")
+
+	// The earlier refused attack_building did not start the 60 s cooldown;
+	// an available attack does, and the next one is refused.
+	env.now = env.now.Add(2 * time.Second)
+	expect("move e to hut", "/game/move/e", nil, "")
+	env.now = env.now.Add(2 * time.Second)
+	expect("attack_building", "/game/actions/attack_building", url.Values{"item": {"axe_stone"}}, "")
+	env.now = env.now.Add(2 * time.Second)
+	expect("attack_building again", "/game/actions/attack_building", url.Values{"item": {"axe_stone"}}, "wait+before+attacking+a+building+again")
+	// The refused attack still recorded the action cooldown, as in the original.
+	expect("search right after", "/game/actions/search", nil, "wait+before+taking+another+action")
+}

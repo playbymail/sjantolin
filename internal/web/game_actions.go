@@ -79,6 +79,12 @@ func (s *server) doMove(w http.ResponseWriter, r *http.Request, direction string
 		redirectWithError(w, r, "/game", "Invalid request.")
 		return
 	}
+	// An unknown direction is a malformed request; refuse it before it can
+	// use up the move cooldown (issue #3).
+	if !game.IsMoveDirection(direction) {
+		redirectWithError(w, r, "/game", "Invalid direction.")
+		return
+	}
 	if !s.moveCooldown.Allow(v.Character.ID) {
 		redirectWithError(w, r, "/game", "You must wait before moving again.")
 		return
@@ -116,16 +122,8 @@ func (s *server) handleAction(w http.ResponseWriter, r *http.Request) {
 		redirectWithError(w, r, "/game", "Invalid request.")
 		return
 	}
-	if !s.actionCooldown.Allow(v.Character.ID) {
-		redirectWithError(w, r, "/game", "You must wait before taking another action.")
-		return
-	}
-
 	actionKey := r.PathValue("action_key")
-	if actionKey == "attack_building" && !s.attackBuildingCooldown.Allow(v.Character.ID) {
-		redirectWithError(w, r, "/game", "You must wait before attacking a building again.")
-		return
-	}
+	charID := v.Character.ID
 	params := game.ActionParams{
 		Item:     r.FormValue("item"),
 		TargetID: parseOptionalInt(r.FormValue("target"), 0),
@@ -134,6 +132,19 @@ func (s *server) handleAction(w http.ResponseWriter, r *http.Request) {
 		Recipe:   r.FormValue("recipe"),
 		Building: r.FormValue("building"),
 		Message:  r.FormValue("message"),
+		// The cooldowns are recorded only after the action passes its
+		// availability, daze, and AP checks (issue #3). As in the original,
+		// the action cooldown is recorded before the 60 s attack_building
+		// cooldown is checked.
+		Admit: func() error {
+			if !s.actionCooldown.Allow(charID) {
+				return &game.UserError{Msg: "You must wait before taking another action."}
+			}
+			if actionKey == "attack_building" && !s.attackBuildingCooldown.Allow(charID) {
+				return &game.UserError{Msg: "You must wait before attacking a building again."}
+			}
+			return nil
+		},
 	}
 
 	now := s.clock().UTC()

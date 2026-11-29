@@ -53,6 +53,14 @@ type ActionParams struct {
 	Recipe   string
 	Building string
 	Message  string
+
+	// Admit, if not nil, is called after the action is found available, the
+	// character is allowed to act (not dazed, or the action allows it), and
+	// has enough AP, immediately before the action runs. A non-nil error
+	// refuses the action and is returned by ExecuteAction. HTTP handlers use
+	// it to record per-character cooldowns only for requests that pass those
+	// checks, as apps/game/routes/actions.coffee did.
+	Admit func() error
 }
 
 // ChargeAP subtracts ap from char's AP balance and updates last_action.

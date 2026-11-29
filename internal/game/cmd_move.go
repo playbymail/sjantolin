@@ -11,6 +11,16 @@ import (
 	"github.com/playbymail/sjantolin/internal/store"
 )
 
+// IsMoveDirection reports whether direction is one Move understands:
+// "enter", "exit", or one of the eight compass directions.
+func IsMoveDirection(direction string) bool {
+	switch direction {
+	case "enter", "exit", "nw", "n", "ne", "w", "e", "sw", "s", "se":
+		return true
+	}
+	return false
+}
+
 // Move moves charID in direction ("enter", "exit", "nw", "n", "ne", "w", "e",
 // "sw", "s", "se"), checking terrain/building passability and charging AP.
 //
