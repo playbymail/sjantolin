@@ -510,3 +510,47 @@ func TestCharactersInRectDazedRevivableAndBroadcastMessages(t *testing.T) {
 		t.Fatalf("View after clear: %v", err)
 	}
 }
+
+func TestSavepoint(t *testing.T) {
+	st := openTestStore(t)
+	sentinel := errors.New("undo")
+	err := st.Update(t.Context(), func(tx *store.Tx) error {
+		if err := tx.UpsertTile(0, 0, 0, "grassland_1", "westwood"); err != nil {
+			return err
+		}
+		if err := tx.Savepoint(func() error {
+			return tx.AddTileItem(0, 0, 0, "log", 2)
+		}); err != nil {
+			return err
+		}
+		err := tx.Savepoint(func() error {
+			if err := tx.AddTileItem(0, 0, 0, "stone", 5); err != nil {
+				return err
+			}
+			return sentinel
+		})
+		if !errors.Is(err, sentinel) {
+			t.Errorf("Savepoint error = %v, want %v", err, sentinel)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.View(t.Context(), func(tx *store.Tx) error {
+		items, err := tx.TileItems(0, 0, 0)
+		if err != nil {
+			return err
+		}
+		got := map[string]int{}
+		for _, it := range items {
+			got[it.ItemID] = it.Count
+		}
+		if got["log"] != 2 || got["stone"] != 0 {
+			t.Errorf("tile items = %v, want the released log kept and the rolled-back stone gone", got)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

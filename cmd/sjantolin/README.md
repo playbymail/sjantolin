@@ -83,6 +83,7 @@ Each command prints one deterministic JSON object per line:
 
 - Game rule refusals (such as insufficient AP or XP) roll back any partial writes, return `ok: true` with the refusal in `outcome`, and can be asserted with `expect` or `expect_error`.
 - Command errors and failed assertions return `ok: false` with `error` explaining why, roll back the transaction, and cause `play` to exit with status 1 (stopping immediately unless `-keep-going` is passed).
+- A repeated `act` (`times` or `until`) runs each iteration in its own savepoint. A refusal ends the loop and undoes only its own partial writes; the iterations before it are kept, `times` counts them, and the refusal is the `outcome`. An `until` that is never matched still fails the command, but the actions that ran are kept.
 
 ## Scripts
 

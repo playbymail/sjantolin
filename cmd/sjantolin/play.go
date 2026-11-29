@@ -69,7 +69,8 @@ type playResult struct {
 	Do   string `json:"do,omitempty"`
 	// OK is false when the command failed; Error explains why, and any partial
 	// writes are rolled back. A game rule refusal ("Insufficient AP") is OK
-	// unless expect/expect_error rejects it.
+	// unless expect/expect_error rejects it. A refusal partway through a
+	// repeated act ends the loop but keeps the iterations before it.
 	OK    bool   `json:"ok"`
 	Error string `json:"error,omitempty"`
 	// Outcome is what the game told the player as plain text; HTML is the
@@ -1036,58 +1037,72 @@ func (p *player) act(ctx context.Context, raw []byte, res *playResult) error {
 
 			var actionRes game.ActionResult
 			var synthOutcome string
-			switch cmd.Action {
-			case "move":
-				dir, err := resolveMoveDir(cmd.Dir, cmd.X, cmd.Y, cmd.Z)
-				if err != nil {
-					return err
-				}
-				if err := game.Move(tx, p.data, res.Now, c.ID, dir); err != nil {
-					return err
-				}
-				synthOutcome = moveOutcome(dir)
+			// Each iteration runs in its own savepoint, so a refusal undoes only
+			// its own partial writes and the iterations before it are kept.
+			err = tx.Savepoint(func() error {
+				switch cmd.Action {
+				case "move":
+					dir, err := resolveMoveDir(cmd.Dir, cmd.X, cmd.Y, cmd.Z)
+					if err != nil {
+						return err
+					}
+					if err := game.Move(tx, p.data, res.Now, c.ID, dir); err != nil {
+						return err
+					}
+					synthOutcome = moveOutcome(dir)
 
-			case "say":
-				chatText, err := buildSayText(cmd.Option, cmd.Text, cmd.Message, cmd.Target)
-				if err != nil {
-					return err
-				}
-				if err := game.ParseAndSendChat(tx, res.Now, p.rand, c.ID, chatText); err != nil {
-					return err
-				}
+				case "say":
+					chatText, err := buildSayText(cmd.Option, cmd.Text, cmd.Message, cmd.Target)
+					if err != nil {
+						return err
+					}
+					if err := game.ParseAndSendChat(tx, res.Now, p.rand, c.ID, chatText); err != nil {
+						return err
+					}
 
-			case "settle":
-				name := cmp.Or(cmd.Text, cmd.Message)
-				if _, err := game.FoundSettlement(tx, p.data, res.Now, p.rand, c.ID, name); err != nil {
-					return err
-				}
+				case "settle":
+					name := cmp.Or(cmd.Text, cmd.Message)
+					if _, err := game.FoundSettlement(tx, p.data, res.Now, p.rand, c.ID, name); err != nil {
+						return err
+					}
 
-			default:
-				targetID := 0
-				if cmd.Target != nil {
-					targetID, err = p.resolveTarget(tx, c, cmd.Target)
+				default:
+					targetID := 0
+					if cmd.Target != nil {
+						targetID, err = p.resolveTarget(tx, c, cmd.Target)
+						if err != nil {
+							return err
+						}
+					}
+					qty := cmp.Or(cmd.Quantity, cmd.Count, cmd.Number)
+					recipe := cmd.Recipe
+					if recipe == "" && cmd.Action == "craft" {
+						recipe = cmd.Item
+					}
+					params := game.ActionParams{
+						Item:     cmd.Item,
+						TargetID: targetID,
+						Quantity: qty,
+						Count:    qty,
+						Recipe:   recipe,
+						Building: cmd.Building,
+						Message:  cmp.Or(cmd.Message, cmd.Text),
+					}
+					actionRes, err = game.ExecuteAction(tx, p.data, res.Now, p.rand, c.ID, cmd.Action, params)
 					if err != nil {
 						return err
 					}
 				}
-				qty := cmp.Or(cmd.Quantity, cmd.Count, cmd.Number)
-				recipe := cmd.Recipe
-				if recipe == "" && cmd.Action == "craft" {
-					recipe = cmd.Item
-				}
-				params := game.ActionParams{
-					Item:     cmd.Item,
-					TargetID: targetID,
-					Quantity: qty,
-					Count:    qty,
-					Recipe:   recipe,
-					Building: cmd.Building,
-					Message:  cmp.Or(cmd.Message, cmd.Text),
-				}
-				actionRes, err = game.ExecuteAction(tx, p.data, res.Now, p.rand, c.ID, cmd.Action, params)
-				if err != nil {
+				return nil
+			})
+			if err != nil {
+				msg, refused := game.AsUserError(err)
+				if !refused || res.Times == 0 {
 					return err
 				}
+				// A refusal ends the loop; keep what the earlier iterations did.
+				p.refused, res.Outcome, res.HTML, res.Redirect = msg, msg, "", ""
+				break
 			}
 
 			res.Times++
@@ -1113,9 +1128,8 @@ func (p *player) act(ctx context.Context, raw []byte, res *playResult) error {
 			}
 		}
 
-		if !met {
-			return fmt.Errorf("%w: after %d times the outcome is %q, without %q", errExpect, res.Times, res.Outcome, cmd.Until)
-		}
+		// An unmet "until" is reported after the transaction commits, so the
+		// actions that did happen are kept.
 		if cmd.Times == 0 && cmd.Until == "" {
 			res.Times = 0
 		}
@@ -1124,7 +1138,9 @@ func (p *player) act(ctx context.Context, raw []byte, res *playResult) error {
 	if err != nil {
 		return err
 	}
-	if !met && cmd.ExpectError == "" {
+	// A refusal that ended the loop can satisfy "expect_error"; otherwise an
+	// unmet "until" fails the command.
+	if !met && (p.refused == "" || cmd.ExpectError == "") {
 		return fmt.Errorf("%w: after %d times the outcome is %q, without %q", errExpect, res.Times, res.Outcome, cmd.Until)
 	}
 	return res.expect(cmd.Expect)

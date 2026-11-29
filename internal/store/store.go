@@ -124,6 +124,14 @@ func (s *Store) Update(ctx context.Context, fn func(tx *Tx) error) (err error) {
 	return fn(&Tx{conn: conn})
 }
 
+// Savepoint runs fn in a nested SQLite savepoint. If fn returns an error, only
+// fn's writes are undone and the enclosing transaction carries on; otherwise
+// they become part of it.
+func (tx *Tx) Savepoint(fn func() error) (err error) {
+	defer sqlitex.Save(tx.conn)(&err)
+	return fn()
+}
+
 func (tx *Tx) exec(query string, args ...any) error {
 	return sqlitex.Execute(tx.conn, query, &sqlitex.ExecOptions{Args: args})
 }

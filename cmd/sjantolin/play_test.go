@@ -520,3 +520,79 @@ func TestPlaythroughFeatures(t *testing.T) {
 		t.Errorf("got %d results, want >= 100", len(rs))
 	}
 }
+
+// Issue #2: a refusal partway through a repeated act must not roll back the
+// iterations that succeeded before it.
+func TestPlayRepeatedActKeepsProgress(t *testing.T) {
+	// Each search costs 1 AP and Alice starts with 100.
+	t.Run("times loop stops at the refusal and keeps earlier iterations", func(t *testing.T) {
+		rs, out, err := playScript(t, playWorld+`
+{"do":"act","as":"Alice","action":"search","times":120}
+{"do":"assert_player","as":"Alice","ap_max":0.5}
+`, fixedPlayFlags...)
+		if err != nil {
+			t.Fatalf("play: %v\n%s", err, out)
+		}
+		act := rs[len(rs)-2]
+		if !act.OK || !strings.Contains(act.Outcome, "enough AP") {
+			t.Errorf("act: ok=%v outcome=%q, want ok with the AP refusal", act.OK, act.Outcome)
+		}
+		if act.Times != 100 {
+			t.Errorf("act: times=%d, want the 100 searches that succeeded", act.Times)
+		}
+		if act.Player == nil || act.Player.AP > 0.5 {
+			t.Errorf("act: player=%+v, want AP spent", act.Player)
+		}
+	})
+
+	t.Run("a refusal can satisfy expect_error", func(t *testing.T) {
+		_, out, err := playScript(t, playWorld+`
+{"do":"act","as":"Alice","action":"search","times":120,"expect_error":"enough AP"}
+{"do":"assert_player","as":"Alice","ap_max":0.5}
+`, fixedPlayFlags...)
+		if err != nil {
+			t.Fatalf("play: %v\n%s", err, out)
+		}
+	})
+
+	t.Run("a refusal on the first iteration changes nothing", func(t *testing.T) {
+		rs, out, err := playScript(t, playWorld+`
+{"do":"act","as":"Alice","action":"search","times":100}
+{"do":"act","as":"Alice","action":"search","times":5}
+`, fixedPlayFlags...)
+		if err != nil {
+			t.Fatalf("play: %v\n%s", err, out)
+		}
+		act := rs[len(rs)-1]
+		if !act.OK || !strings.Contains(act.Outcome, "enough AP") || act.Times != 0 {
+			t.Errorf("act: ok=%v outcome=%q times=%d, want ok, the AP refusal, and 0 times", act.OK, act.Outcome, act.Times)
+		}
+	})
+
+	t.Run("an until loop ended by a refusal fails but keeps its actions", func(t *testing.T) {
+		rs, out, err := playScript(t, playWorld+`
+{"do":"act","as":"Alice","action":"search","times":120,"until":"no such outcome"}
+{"do":"assert_player","as":"Alice","ap_max":0.5}
+`, append([]string{"-keep-going"}, fixedPlayFlags...)...)
+		if err == nil {
+			t.Fatalf("play succeeded, want the unmet until to fail\n%s", out)
+		}
+		act, check := rs[len(rs)-2], rs[len(rs)-1]
+		if act.OK || !strings.Contains(act.Error, "without") {
+			t.Errorf("act: ok=%v error=%q, want an unmet-until failure", act.OK, act.Error)
+		}
+		if !check.OK {
+			t.Errorf("searches before the refusal were rolled back: %s", check.Error)
+		}
+	})
+
+	t.Run("an exhausted until loop can still satisfy expect_error", func(t *testing.T) {
+		_, out, err := playScript(t, playWorld+`
+{"do":"act","as":"Alice","action":"search","times":3,"until":"no such outcome","expect_error":"not as expected"}
+{"do":"assert_player","as":"Alice","ap_min":96.5,"ap_max":97.5}
+`, fixedPlayFlags...)
+		if err != nil {
+			t.Fatalf("play: %v\n%s", err, out)
+		}
+	})
+}
