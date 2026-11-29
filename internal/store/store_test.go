@@ -401,3 +401,112 @@ func TestActiveCountsYoungunsAndNonDefaultTiles(t *testing.T) {
 		t.Fatalf("View: %v", err)
 	}
 }
+
+func TestCharactersInRectDazedRevivableAndBroadcastMessages(t *testing.T) {
+	st := openTestStore(t)
+	now := time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)
+
+	var aliceID, bobID, settlementID int
+	err := st.Update(t.Context(), func(tx *store.Tx) error {
+		var err error
+		aliceID, err = tx.CreateCharacter(store.NewCharacter{
+			Slug: "alice", Name: "Alice", Email: "alice@example.com", X: 5, Y: 5, Z: 0, Now: now,
+		})
+		if err != nil {
+			return err
+		}
+		bobID, err = tx.CreateCharacter(store.NewCharacter{
+			Slug: "bob", Name: "Bob", Email: "bob@example.com", X: 6, Y: 4, Z: 0, Now: now,
+		})
+		if err != nil {
+			return err
+		}
+		if _, err := tx.CreateCharacter(store.NewCharacter{
+			Slug: "far", Name: "Far", Email: "far@example.com", X: 20, Y: 20, Z: 0, Now: now,
+		}); err != nil {
+			return err
+		}
+		if _, err := tx.CreateCreature(store.NewCreature{
+			CreatureType: "boar", Name: "Boar", X: 5, Y: 5, Z: 0, HP: 15, Now: now,
+		}); err != nil {
+			return err
+		}
+		settlementID, err = tx.CreateSettlement(store.NewSettlement{
+			Slug: "oak", Name: "Oak", X: 5, Y: 5, FounderID: aliceID, Now: now,
+		})
+		if err != nil {
+			return err
+		}
+		if err := tx.JoinSettlement(settlementID, bobID, true, now); err != nil {
+			return err
+		}
+		if err := tx.SetCharacterHP(bobID, 0, &now); err != nil {
+			return err
+		}
+		if err := tx.SetCharacterRevivable(bobID, 20); err != nil {
+			return err
+		}
+		// Global broadcast (RecipientID == 0 -> NULL) + direct message to Alice.
+		if _, err := tx.InsertMessage(store.ChatMessage{
+			Tx: "tx-bcast", Type: "announcement", Text: "Welcome!", Sent: now,
+		}); err != nil {
+			return err
+		}
+		if _, err := tx.InsertMessage(store.ChatMessage{
+			Tx: "tx-dir", Type: "social", RecipientID: aliceID, Volume: "say", Text: "Hi", Sent: now.Add(time.Second),
+		}); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	err = st.View(t.Context(), func(tx *store.Tx) error {
+		inRect, err := tx.CharactersInRect(3, 7, 3, 7, 0)
+		if err != nil || len(inRect) != 3 {
+			t.Fatalf("CharactersInRect = %d, %v; want 3 (alice, bob, boar)", len(inRect), err)
+		}
+		dazed, err := tx.DazedPlayersInSettlement(settlementID)
+		if err != nil || len(dazed) != 1 || dazed[0].ID != bobID {
+			t.Fatalf("DazedPlayersInSettlement = %+v, %v; want [bob]", dazed, err)
+		}
+		if dazed[0].RevivableHP == nil || *dazed[0].RevivableHP != 20 {
+			t.Errorf("bob RevivableHP = %v, want 20", dazed[0].RevivableHP)
+		}
+		msgs, err := tx.MessagesForRecipient(aliceID, 0, 10)
+		if err != nil || len(msgs) != 2 {
+			t.Fatalf("MessagesForRecipient(alice) = %d, %v; want 2", len(msgs), err)
+		}
+		if msgs[0].Type != "social" || msgs[1].Type != "announcement" {
+			t.Errorf("msgs order = [%s, %s], want [social, announcement]", msgs[0].Type, msgs[1].Type)
+		}
+		bobMsgs, err := tx.MessagesForRecipient(bobID, 0, 10)
+		if err != nil || len(bobMsgs) != 1 || bobMsgs[0].Type != "announcement" {
+			t.Errorf("MessagesForRecipient(bob) = %+v, %v; want 1 broadcast", bobMsgs, err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("View: %v", err)
+	}
+
+	if err := st.Update(t.Context(), func(tx *store.Tx) error {
+		return tx.ClearCharacterRevivable(bobID)
+	}); err != nil {
+		t.Fatalf("ClearCharacterRevivable: %v", err)
+	}
+	if err := st.View(t.Context(), func(tx *store.Tx) error {
+		bob, err := tx.CharacterByID(bobID)
+		if err != nil {
+			return err
+		}
+		if bob.RevivableHP != nil {
+			t.Errorf("expected nil RevivableHP after clear, got %v", *bob.RevivableHP)
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("View after clear: %v", err)
+	}
+}

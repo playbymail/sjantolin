@@ -1,0 +1,599 @@
+{{define "content"}}
+  <div class="statsbox-top">
+    <div class="container">
+      <div class="row">
+        <div class="col-sm-12">
+          {{- range .TopStats}}
+          <div class="stat" data-toggle="tooltip" data-placement="top"{{if .Title}} title="{{.Title}}"{{end}}>
+            <label>{{.Label}}</label>
+            <div class="progress">
+              <div class="progress-bar {{.ColorClass}}" role="progressbar" aria-valuenow="{{.Current}}" aria-valuemin="0" aria-valuemax="{{.Max}}" style="width: {{.Pct}}%;"></div>
+              <div class="content">{{.Content}}</div>
+            </div>
+          </div>
+          {{- end}}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container game">
+    {{- if le .Character.HP 0}}
+    <div class="row">
+      <div class="col-xs-12">
+        <div class="dazed">
+          <div class="alert alert-danger">
+            <div class="text-center"><strong>YOU ARE DAZED</strong></div>
+            <p>Your AP will regenerate very slowly while dazed and you cannot perform most actions besides moving and speaking. Find another player willing to revive you. 24 hours after you were dazed you will be able to revive yourself &ndash; doing so in a hospital belonging to your settlement is most effective!</p>
+            {{- if .Actions.ReviveSelf}}
+              {{- if .Actions.ReviveSelf.StartingHP}}
+              <form class="text-center" method="POST" action="/game/actions/revive_self">
+                <button class="btn btn-default" type="submit" data-toggle="tooltip" title="{{.Actions.ReviveSelf.AP}} AP">Recover from your daze with {{.Actions.ReviveSelf.StartingHP}} HP for <span class="badge">{{.Actions.ReviveSelf.AP}} AP</span>.</button>
+              </form>
+              {{- else if .Actions.ReviveSelf.TooSoon}}
+              <div class="text-center">
+                <div class="dazed-countdown" data-timestamp="{{.ReviveAvailableMillis}}"></div>
+              </div>
+              <p class="text-center"><strong>You will be able to revive yourself {{.ReviveAvailableFromNow}}. Other players may revive you anytime.</strong></p>
+              {{- else if .Actions.ReviveSelf.InInhospitableSettlement}}
+              <p class="text-center"><strong>You cannot revive yourself while within a strange settlement.</strong></p>
+              {{- end}}
+            {{- end}}
+          </div>
+        </div>
+      </div>
+    </div>
+    {{- end}}
+
+    <div class="row">
+      <div class="col-sm-6 col-lg-5">
+        <div class="map">
+          <div class="location">
+            <h1>
+              {{- if .CenterSettlement}}
+              <a class="neutral" href="/settlements/{{.CenterSettlement.Slug}}">{{.CenterSettlement.Name}}</a>
+              {{- else}}
+              <span class="disabled">Unsettled Land</span>
+              {{- end}}
+            </h1>
+            <h2><a href="/game/map">{{.RegionName}}</a>, {{.Time.Month}} {{.Time.Season}} {{.Time.Year}}SR</h2>
+          </div>
+
+          <div class="visible-xs">
+            {{template "game_flavor" .}}
+          </div>
+
+          <div class="map-table">
+            <table class="season-{{.SeasonLower}}">
+              {{- range .Grid}}
+              <tr>
+                {{- range .}}
+                <td class="map{{if .IsCenter}} current{{end}}{{if .NoSeason}} no-season{{end}}">
+                  <div class="terrain tile-{{.Style}}"></div>
+                  <div class="content">
+                    {{- if eq .Direction "in"}}
+                    <form method="post" action="/game/move/enter">
+                      <button class="btn btn-default btn-xs" type="submit" value="Enter" data-direction="enterexit">
+                        <span class="glyphicon glyphicon-log-in"></span>
+                        <span class="sr-only">Enter</span>
+                      </button>
+                    </form>
+                    {{- else if eq .Direction "out"}}
+                    <form method="post" action="/game/move/exit">
+                      <button class="btn btn-default btn-xs" type="submit" value="Exit" data-direction="enterexit">
+                        <span class="glyphicon glyphicon-log-out"></span>
+                        <span class="sr-only">Exit</span>
+                      </button>
+                    </form>
+                    {{- else if and .Direction (eq $.Character.Z 0)}}
+                    <form method="post" action="/game/move/{{.Direction}}">
+                      {{- if not .Passable}}
+                      <input class="movebutton" type="submit" data-direction="{{.Direction}}" style="display:none;">
+                      {{- else}}
+                      <button class="btn btn-default btn-xs" type="submit" data-direction="{{.Direction}}">
+                        <span>{{.Direction}}</span>
+                        {{- if .ShowCost}}
+                        <span class="cost"> ({{.CostText}} AP)</span>
+                        {{- end}}
+                      </button>
+                      {{- end}}
+                    </form>
+                    {{- end}}
+
+                    {{- if .BuildingName}}
+                    <div><div class="mapdata feature">{{.BuildingName}}</div></div>
+                    {{- end}}
+
+                    {{- if and (eq .PeopleCount 1) (or .IsCenter (eq $.Character.Z 0))}}
+                    <div><div class="mapdata">1 person</div></div>
+                    {{- else if and (gt .PeopleCount 1) (or .IsCenter (eq $.Character.Z 0))}}
+                    <div><div class="mapdata">{{.PeopleCount}} people</div></div>
+                    {{- end}}
+
+                    {{- range .Creatures}}
+                    <div><div class="mapdata creature">{{.Name}}{{if .ShowHP}} ({{.HP}}/{{.HPMax}}){{end}}</div></div>
+                    {{- end}}
+                  </div>
+                </td>
+                {{- end}}
+              </tr>
+              {{- end}}
+            </table>
+          </div>
+        </div>
+
+        <div class="hidden-xs">
+          {{template "game_stats_bottom" .}}
+        </div>
+      </div>
+
+      <div class="col-sm-6 col-lg-7">
+        <div class="hidden-xs">
+          {{template "game_flavor" .}}
+        </div>
+
+        {{- if gt .Character.HP 0}}
+        <div class="actions">
+          <ul class="nav nav-tabs" role="tablist">
+            <li class="active" role="presentation"><a href="#actions-location" aria-controls="actions-location" role="tab" data-toggle="tab">Location</a></li>
+            <li role="presentation"><a href="#actions-building" aria-controls="actions-building" role="tab" data-toggle="tab">Building</a></li>
+            <li role="presentation"><a href="#actions-target" aria-controls="actions-target" role="tab" data-toggle="tab">Target</a></li>
+            <li role="presentation"><a href="#actions-self" aria-controls="actions-self" role="tab" data-toggle="tab">Self</a></li>
+          </ul>
+
+          <div class="tab-content">
+            <div id="actions-location" class="tab-pane active" role="tabpanel">
+              <div>
+                {{- if .Actions.Chop}}
+                <form class="action" method="POST" action="/game/actions/chop">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Chop Tree" data-action="chop" data-toggle="tooltip" data-placement="left" title="{{.Actions.Chop.AP}} AP">
+                </form>
+                {{- end}}
+
+                {{- if .Actions.Quarry}}
+                <form class="action" method="POST" action="/game/actions/quarry">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Quarry" data-action="quarry" data-toggle="tooltip" data-placement="left" title="{{.Actions.Quarry.AP}} AP">
+                </form>
+                {{- end}}
+
+                {{- if .Actions.Fill}}
+                <form class="action" method="POST" action="/game/actions/fill">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Fill" data-action="fill" data-toggle="tooltip" data-placement="left" title="{{.Actions.Fill.AP}} AP">
+                </form>
+                {{- end}}
+
+                {{- if .Actions.Dig}}
+                <form class="action" method="POST" action="/game/actions/dig">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Dig" data-action="dig" data-toggle="tooltip" data-placement="left" title="{{.Actions.Dig.AP}} AP">
+                </form>
+                {{- end}}
+
+                {{- if .Actions.FieldSow}}
+                <form class="action" method="POST" action="/game/actions/field_sow">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Sow" data-action="sow" data-toggle="tooltip" data-placement="left" title="{{.Actions.FieldSow.AP}} AP">
+                  <select class="form-control" name="item" style="width: 10em" data-persist="plantable" data-action-focus="sow">
+                    {{- range .Actions.FieldSow.Plantables}}
+                    <option value="{{.Value}}">{{.Label}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .Actions.FieldWater}}
+                <form class="action" method="POST" action="/game/actions/field_water">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Water Field" data-action="water-field" data-toggle="tooltip" data-placement="left" title="{{.Actions.FieldWater.AP}} AP">
+                  <select class="form-control" name="item" style="width: 10em" data-persist="water" data-action-focus="water">
+                    {{- range .Actions.FieldWater.Waterables}}
+                    <option value="{{.ID}}">{{.Name}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .Actions.FieldHarvest}}
+                <form class="action" method="POST" action="/game/actions/field_harvest">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Harvest" data-action="harvest" data-toggle="tooltip" data-placement="left" title="{{.Actions.FieldHarvest.AP}} AP">
+                  <select class="form-control" name="item" style="width: 10em" data-persist="harvest" data-action-focus="harvest">
+                    {{- range .Actions.FieldHarvest.Harvestables}}
+                    <option value="{{.ID}}">{{.Name}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .Actions.Search}}
+                <form class="action" method="POST" action="/game/actions/search">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Search" data-action="search" data-toggle="tooltip" data-placement="left" title="1 AP">
+                </form>
+                {{- end}}
+
+                {{- if eq .Actions.Counts.Location 0}}
+                <p class="empty">No location actions.</p>
+                {{- end}}
+              </div>
+            </div>
+
+            <div id="actions-building" class="tab-pane" role="tabpanel">
+              <div>
+                {{- if .BuildingHPBar}}
+                <div class="progress building-hp">
+                  <div class="progress-bar progress-bar-danger" role="progressbar" aria-valuenow="{{.BuildingHPBar.Current}}" aria-valuemin="0" aria-valuemax="{{.BuildingHPBar.Max}}" style="width: {{.BuildingHPBar.Pct}}%;">
+                    <div class="content"><strong>{{.BuildingHPBar.Label}}:</strong> {{.BuildingHPBar.Current}}/{{.BuildingHPBar.Max}}</div>
+                  </div>
+                </div>
+                {{- end}}
+
+                {{- if .OccupancyBar}}
+                <div class="progress building-occupancy">
+                  <div class="progress-bar {{if .OccupancyBar.Exceeded}}progress-bar-warning{{else}}progress-bar-default{{end}}" role="progressbar" aria-valuenow="{{.OccupancyBar.Current}}" aria-valuemin="0" aria-valuemax="{{.OccupancyBar.Max}}" style="width: {{.OccupancyBar.Pct}}%;">
+                    <div class="content">
+                      {{- if .OccupancyBar.Exceeded}}
+                      <strong>Maximum Occupancy Exceeded</strong>
+                      {{- else}}
+                      <strong>Maximum Occupancy: {{.OccupancyBar.Max}}</strong>
+                      {{- end}}
+                    </div>
+                  </div>
+                </div>
+                {{- end}}
+
+                {{- if .Actions.Build}}
+                <form class="action" method="POST" action="/game/actions/build">
+                  <input class="action btn btn-default btn-sm" type="submit" value="{{.Actions.Build.SubmitText}}" data-action="build" data-toggle="tooltip" data-placement="left" title="Variable AP">
+                  <select class="form-control" name="building" style="width: 16em; max-width: 16em;" data-persist="building" data-action-focus="build">
+                    {{- range .Actions.Build.Buildings}}
+                    <option value="{{.Value}}">{{.Label}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .Actions.Repair}}
+                <form class="action" method="POST" action="/game/actions/repair">
+                  <input class="btn btn-default btn-sm" type="submit" value="{{.Actions.Repair.ButtonText}}" data-action="repair" data-toggle="tooltip" data-placement="left" title="{{.Actions.Repair.AP}} AP">
+                  {{.Actions.Repair.Description}}
+                </form>
+                {{- end}}
+
+                {{- if .Actions.AttackBuilding}}
+                <form class="action" method="POST" action="/game/actions/attack_building">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Attack" data-action="attack" data-toggle="tooltip" data-placement="left" title="{{.Actions.AttackBuilding.AP}} AP">
+                  <span>with </span>
+                  <select class="form-control" name="item" data-persist="weapon">
+                    {{- range .Actions.AttackBuilding.Weapons}}
+                    <option value="{{.Value}}">{{.Label}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .Actions.GiveBuilding}}
+                <form class="action" method="POST" action="/game/actions/give_building">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Give" data-action="give" data-toggle="tooltip" data-placement="left" title="Variable AP">
+                  {{- if eq .Actions.GiveBuilding.MaxCount 1}}
+                  <input type="hidden" name="quantity" value="1">
+                  {{- else}}
+                  <select class="form-control" name="quantity">
+                    {{- range .GiveBuildingCounts}}
+                    <option value="{{.}}">{{.}}x</option>
+                    {{- end}}
+                  </select>
+                  {{- end}}
+                  <select class="form-control" name="item" style="width: 10em" data-persist="item" data-action-focus="give">
+                    {{- range .Actions.GiveBuilding.Giveables}}
+                    <option value="{{.Value}}">{{.Label}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .Actions.TakeBuilding}}
+                <form class="action" method="POST" action="/game/actions/take_building">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Take" data-action="take" data-toggle="tooltip" data-placement="left" title="Variable AP">
+                  {{- if eq .Actions.TakeBuilding.MaxCount 1}}
+                  <input type="hidden" name="quantity" value="1">
+                  {{- else}}
+                  <select class="form-control" name="quantity">
+                    {{- range .TakeBuildingCounts}}
+                    <option value="{{.}}">{{.}}x</option>
+                    {{- end}}
+                  </select>
+                  {{- end}}
+                  <select class="form-control" name="item" style="width: 10em" data-persist="item" data-action-focus="take">
+                    {{- range .Actions.TakeBuilding.Takeables}}
+                    <option value="{{.Value}}">{{.Label}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .Actions.KickOut}}
+                <form class="action" method="POST" action="/game/actions/kick_out">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Kick to Outside" data-action="kick-to-outside" data-toggle="tooltip" data-placement="left" title="{{.Actions.KickOut.AP}} AP">
+                  <select class="form-control" name="target" data-persist="target">
+                    {{- range .Actions.KickOut.People}}
+                    <option value="{{.ID}}">{{.Name}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .Actions.SettlementKick}}
+                <form class="action" method="POST" action="/game/actions/settlement_kick">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Kick from Settlement" data-action="kick-from-settlement" data-toggle="tooltip" data-placement="left" title="{{.Actions.SettlementKick.AP}} AP">
+                  <select class="form-control" name="target">
+                    {{- range .Actions.SettlementKick.People}}
+                    <option value="{{.ID}}">{{.Name}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .Actions.SettlementJoin}}
+                <form class="confirmable action" method="POST" action="/game/actions/settlement_join">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Join Settlement" data-action="join-settlement" data-toggle="tooltip" data-placement="left" title="{{.Actions.SettlementJoin.AP}} AP">
+                </form>
+                {{- end}}
+
+                {{- if .Actions.Write}}
+                <form class="confirmable action" method="POST" action="/game/actions/write">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Write" data-action="write" data-toggle="tooltip" data-placement="left" title="{{.Actions.Write.AP}} AP">
+                  <input class="form-control" type="text" name="message" maxlength="32" value="{{.Actions.Write.Message}}">
+                </form>
+                {{- end}}
+
+                {{- if .Actions.Sacrifice}}
+                <h4>Sacrifice</h4>
+                {{- range .Actions.Sacrifice.Accepts}}
+                <form class="action" method="POST" action="/game/actions/sacrifice">
+                  <input type="hidden" name="count" value="{{.Count}}">
+                  <input type="hidden" name="item" value="{{.ItemID}}">
+                  <input class="action btn btn-default btn-sm" type="submit" value="{{.Count}}x {{.ItemName}}" data-action="sacrifice" data-toggle="tooltip" data-placement="left" title="{{$.Actions.Sacrifice.AP}} AP">
+                  <span class="badge">+{{.Favor}} Favor</span>
+                </form>
+                {{- end}}
+                {{- end}}
+
+                {{- if eq .Actions.Counts.Building 0}}
+                <p class="empty">No building actions.</p>
+                {{- end}}
+              </div>
+            </div>
+
+            <div id="actions-target" class="tab-pane" role="tabpanel">
+              <div>
+                {{- if .Actions.AttackPlayer}}
+                <form class="action" method="POST" action="/game/actions/attack_player">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Attack" data-action="attack" data-toggle="tooltip" data-placement="left" title="{{.Actions.AttackPlayer.AP}} AP">
+                  <select class="form-control" name="target" data-persist="target" data-action-focus="attack">
+                    {{- range .Actions.AttackPlayer.Targets}}
+                    <option value="{{.Value}}">{{.Label}}</option>
+                    {{- end}}
+                  </select>
+                  <span> with </span>
+                  <select class="form-control" name="item" data-persist="weapon">
+                    {{- range .Actions.AttackPlayer.Weapons}}
+                    <option value="{{.Value}}">{{.Label}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .Actions.UsePlayer}}
+                <form class="action" method="POST" action="/game/actions/use_player">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Use" data-action="use" data-toggle="tooltip" data-placement="left" title="1 AP">
+                  <select class="form-control" name="item" data-persist="usable-item" data-action-focus="use">
+                    {{- range .Actions.UsePlayer.Usables}}
+                    <option value="{{.ID}}">{{.Name}}</option>
+                    {{- end}}
+                  </select>
+                  <span> on </span>
+                  <select class="form-control" name="target" data-persist="target">
+                    {{- range .Actions.UsePlayer.Targets}}
+                    <option value="{{.ID}}">{{.Name}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .Actions.GivePlayer}}
+                <form class="action" method="POST" action="/game/actions/give_player">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Give" data-action="give" data-toggle="tooltip" data-placement="left" title="Variable AP">
+                  {{- if eq .Actions.GivePlayer.MaxCount 1}}
+                  <input type="hidden" name="quantity" value="1">
+                  {{- else}}
+                  <select class="form-control" name="quantity">
+                    {{- range .GivePlayerCounts}}
+                    <option value="{{.}}">{{.}}x</option>
+                    {{- end}}
+                  </select>
+                  {{- end}}
+                  <select class="form-control" name="item" data-persist="item" data-action-focus="give">
+                    {{- range .Actions.GivePlayer.Giveables}}
+                    <option value="{{.Value}}">{{.Label}}</option>
+                    {{- end}}
+                  </select>
+                  <span> to </span>
+                  <select class="form-control" name="target" data-persist="target">
+                    {{- range .Actions.GivePlayer.Targets}}
+                    <option value="{{.ID}}">{{.Name}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if eq .Actions.Counts.Target 0}}
+                <p class="empty">No target actions.</p>
+                {{- end}}
+              </div>
+            </div>
+
+            <div id="actions-self" class="tab-pane" role="tabpanel">
+              <div>
+                {{- if .Actions.UseSelf}}
+                <form class="action" method="POST" action="/game/actions/use_self">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Use" data-action="use" data-toggle="tooltip" data-placement="left" title="1 AP">
+                  <select class="form-control" name="item" style="width: 10em" data-persist="usable-item" data-action-focus="use">
+                    {{- range .Actions.UseSelf.Usables}}
+                    <option value="{{.ID}}">{{.Name}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .CraftOptions}}
+                <form class="action" method="POST" action="/game/actions/craft">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Craft" data-action="craft" data-toggle="tooltip" data-placement="left" title="Variable AP">
+                  <select class="form-control" name="recipe" style="width: 10em" data-persist="recipe" data-action-focus="craft">
+                    {{- range .CraftOptions}}
+                    <option value="{{.Value}}">{{.Label}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if .Actions.Drop}}
+                <form class="action" method="POST" action="/game/actions/drop">
+                  <input class="action btn btn-default btn-sm" type="submit" value="Drop" data-action="drop" data-toggle="tooltip" data-placement="left" title="Variable AP">
+                  {{- if eq .Actions.Drop.MaxCount 1}}
+                  <input type="hidden" name="count" value="1">
+                  {{- else}}
+                  <select class="form-control" name="count" style="width: 10em">
+                    {{- range .DropCounts}}
+                    <option value="{{.}}">{{.}}x</option>
+                    {{- end}}
+                  </select>
+                  {{- end}}
+                  <select class="form-control" name="item" style="width: 10em">
+                    {{- range .Actions.Drop.Droppables}}
+                    <option value="{{.Value}}">{{.Label}}</option>
+                    {{- end}}
+                  </select>
+                </form>
+                {{- end}}
+
+                {{- if eq .Actions.Counts.Self 0}}
+                <p class="empty">No self actions.</p>
+                {{- end}}
+              </div>
+            </div>
+          </div>
+        </div>
+        {{- end}}
+
+        <div class="chat">
+          <div class="chat-entry text-center">
+            <form method="POST" action="/game/chat">
+              <span class="form">
+                <div class="form-group">
+                  <input class="form-control" type="text" name="text" maxlength="255" placeholder="Communicate with your fellow players.">
+                  <button class="btn btn-link" type="submit">
+                    <span class="glyphicon glyphicon-share-alt"></span>
+                    <span class="sr-only">Send</span>
+                  </button>
+                </div>
+              </span>
+              <div class="legend">
+                <label>Tip:</label>
+                <kbd>{{.ChatTip}}</kbd>
+              </div>
+            </form>
+          </div>
+
+          {{template "chat_list" .}}
+        </div>
+
+        <div class="visible-xs">
+          {{template "game_stats_bottom" .}}
+        </div>
+      </div>
+    </div>
+  </div>
+{{end}}
+
+{{define "game_flavor"}}
+<div class="flavor">
+  {{.TerrainDescription}}
+  {{- if .CenterPeople}}
+    Standing here {{if eq (len .CenterPeople) 1}}is {{else}}are {{end}}
+    {{- range .CenterPeople}}
+      {{- .Prefix}}<a class="{{.Class}}" href="/profile/{{.Slug}}">{{.Name}}</a>
+      {{- if .Recovering}} <span class="label label-warning">recovering</span>
+      {{- else if .Dazed}} <span class="label label-danger">dazed</span>
+      {{- else if .ShowHP}} ({{.HP}}/{{.HPMax}})
+      {{- end}}
+    {{- end}}.
+  {{- end}}
+  {{- if .VisibleGroundItems}}
+    {{- if .VisibleInventoryInBuilding}}
+    <span> In the {{.BuildingNameLower}} you see {{range .VisibleGroundItems}}{{.Prefix}}<strong>{{.Count}}x {{.Name}}</strong>{{end}}.</span>
+    {{- else}}
+    <span> Nearby you see {{range .VisibleGroundItems}}{{.Prefix}}<strong>{{.Count}}x {{.Name}}</strong>{{end}}.</span>
+    {{- end}}
+  {{- end}}
+  {{- if .Writing}}
+    {{- if eq .Character.Z 0}}
+    <span> Scratched upon the {{.BuildingNameLower}}'s surface is a message which reads: </span>
+    {{- else}}
+    <span> Scratched upon the walls of the {{.BuildingNameLower}} is a message which reads: </span>
+    {{- end}}
+    <div class="writing">{{.Writing}}</div>
+  {{- end}}
+  {{- if .ErrorMessage}}
+  <div class="alerts">
+    <div class="alert alert-danger">{{.ErrorMessage}}</div>
+  </div>
+  {{- end}}
+</div>
+{{end}}
+
+{{define "game_stats_bottom"}}
+<div class="statsbox-bottom">
+  <div>
+    <h2><span class="title">Inventory</span></h2>
+    {{- if not .Inventory}}
+    <p class="empty">Nothing.</p>
+    {{- else}}
+    <dl>
+      {{- range .Inventory}}
+      <dt data-toggle="tooltip" title="{{.Count}}x {{.Label}}">{{.Label}}</dt>
+      <dd>{{.Count}}</dd>
+      {{- end}}
+    </dl>
+    <div class="clearfix"></div>
+    {{- end}}
+  </div>
+
+  <div>
+    <h2><span class="title">Experience</span> <span class="label label-default">Level {{.Level}}</span></h2>
+    <dl>
+      <dt>Warrior XP</dt>
+      <dd>{{.XPWarrior}}</dd>
+      <dt>Crafter XP</dt>
+      <dd>{{.XPCrafter}}</dd>
+      <dt>Herbalist XP</dt>
+      <dd>{{.XPHerbalist}}</dd>
+      <dt>Wanderer XP</dt>
+      <dd>{{.XPWanderer}}</dd>
+    </dl>
+    <div class="clearfix"></div>
+    <p><a class="btn btn-default" href="/game/skills">Manage Skills</a></p>
+  </div>
+
+  <div>
+    <h2><span class="title">Stats</span></h2>
+    <dl>
+      <dt>Frags</dt>
+      <dd>{{.Character.Frags}}</dd>
+      <dt>Kills</dt>
+      <dd>{{.Character.Kills}}</dd>
+      <dt>Deaths</dt>
+      <dd>{{.Character.Deaths}}</dd>
+      <dt>Revives</dt>
+      <dd>{{.Character.Revives}}</dd>
+    </dl>
+    <div class="clearfix"></div>
+    <p><a class="btn btn-default" href="/profile/{{.Character.Slug}}">View Profile</a></p>
+  </div>
+</div>
+{{end}}

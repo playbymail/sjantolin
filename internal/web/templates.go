@@ -18,18 +18,21 @@ var templateFS embed.FS
 type templateSet struct {
 	standalone map[string]*template.Template
 	page       map[string]*template.Template
+	game       map[string]*template.Template
 }
 
 func loadTemplates() (*templateSet, error) {
 	ts := &templateSet{
 		standalone: make(map[string]*template.Template),
 		page:       make(map[string]*template.Template),
+		game:       make(map[string]*template.Template),
 	}
 
 	standaloneNames := []string{
 		"home.html",
 		"login.html",
 		"reset_password.html",
+		"banned.html",
 	}
 	for _, name := range standaloneNames {
 		t, err := template.New(name).ParseFS(templateFS, "templates/"+name)
@@ -44,7 +47,6 @@ func loadTemplates() (*templateSet, error) {
 		"faq.html",
 		"discord.html",
 		"sotg.html",
-		"game_stub.html",
 	}
 	for _, name := range pageNames {
 		t, err := template.New("layout_page.html").ParseFS(templateFS, "templates/layout_page.html", "templates/"+name)
@@ -52,6 +54,22 @@ func loadTemplates() (*templateSet, error) {
 			return nil, fmt.Errorf("parse page template %s: %w", name, err)
 		}
 		ts.page[name] = t
+	}
+
+	gameNames := []string{
+		"game.html",
+	}
+	for _, name := range gameNames {
+		t, err := template.New("layout_game.html").ParseFS(
+			templateFS,
+			"templates/layout_game.html",
+			"templates/chat_messages.html",
+			"templates/"+name,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("parse game template %s: %w", name, err)
+		}
+		ts.game[name] = t
 	}
 
 	return ts, nil
@@ -80,6 +98,21 @@ func (ts *templateSet) renderPage(w http.ResponseWriter, name string, data any) 
 	}
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "layout_page.html", data); err != nil {
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, _ = buf.WriteTo(w)
+}
+
+func (ts *templateSet) renderGame(w http.ResponseWriter, name string, data any) {
+	t, ok := ts.game[name]
+	if !ok {
+		http.Error(w, "template not found", http.StatusInternalServerError)
+		return
+	}
+	var buf bytes.Buffer
+	if err := t.ExecuteTemplate(&buf, "layout_game.html", data); err != nil {
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}

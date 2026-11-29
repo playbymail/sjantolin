@@ -42,14 +42,15 @@ func (tx *Tx) InsertMessage(m ChatMessage) (int, error) {
 	return int(tx.conn.LastInsertRowID()), nil
 }
 
-// MessagesForRecipient returns paginated messages for recipientID, newest first.
+// MessagesForRecipient returns paginated messages for recipientID (plus global
+// broadcasts with NULL recipient_id), newest first.
 // Coffee: queries/latest_chat_messages.coffee
 func (tx *Tx) MessagesForRecipient(recipientID, offset, limit int) ([]ChatMessage, error) {
 	var msgs []ChatMessage
 	err := tx.query(`SELECT id, tx, type, COALESCE(sender_id, 0), sender_name, sender_slug,
 			COALESCE(recipient_id, 0), volume, text, sent, payload_json
 		FROM chat_messages
-		WHERE recipient_id = ?
+		WHERE recipient_id = ? OR recipient_id IS NULL
 		ORDER BY sent DESC, id DESC
 		LIMIT ? OFFSET ?`,
 		func(stmt *sqlite.Stmt) error {

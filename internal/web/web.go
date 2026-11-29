@@ -140,9 +140,9 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /logout", srv.handleLogout)
 	mux.HandleFunc("POST /register", srv.handleRegister)
 
-	// Minimal auth-guarded game entry point (replaced with full game screen in Phase 4).
-	mux.HandleFunc("GET /game", srv.handleGameStub)
-	mux.HandleFunc("GET /game/", srv.handleGameStub)
+	// Game screen (apps/game/routes/game.coffee).
+	mux.HandleFunc("GET /game", srv.handleGame)
+	mux.HandleFunc("GET /game/", srv.handleGame)
 
 	// Website CSS (apps/website/app.coffee).
 	mux.Handle("GET /css/default.css", serveFixedFile(files, "css/default.css"))

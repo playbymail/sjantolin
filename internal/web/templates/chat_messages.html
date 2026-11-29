@@ -1,0 +1,344 @@
+{{define "chat_list"}}
+{{- if .Messages}}
+<div class="messages">
+  {{- range .Messages}}
+  <div class="message" data-id="{{.ID}}">
+    {{- if eq .Type "announcement"}}
+      {{template "chat_announcement" .}}
+    {{- else if eq .Type "attack"}}
+      {{template "chat_attack" .}}
+    {{- else if eq .Type "attacked"}}
+      {{template "chat_attacked" .}}
+    {{- else if eq .Type "attack_nearby"}}
+      {{template "chat_attack_nearby" .}}
+    {{- else if eq .Type "autoeat"}}
+      {{template "chat_autoeat" .}}
+    {{- else if eq .Type "built"}}
+      {{template "chat_built" .}}
+    {{- else if eq .Type "built_nearby"}}
+      {{template "chat_built_nearby" .}}
+    {{- else if eq .Type "campfire_low"}}
+      {{template "chat_campfire_low" .}}
+    {{- else if eq .Type "campfire_destroyed"}}
+      {{template "chat_campfire_destroyed" .}}
+    {{- else if eq .Type "changed_vote"}}
+      {{template "chat_changed_vote" .}}
+    {{- else if eq .Type "chop"}}
+      {{template "chat_chop" .}}
+    {{- else if eq .Type "craft"}}
+      {{template "chat_craft" .}}
+    {{- else if eq .Type "damage_building"}}
+      {{template "chat_damage_building" .}}
+    {{- else if eq .Type "damage_building_nearby"}}
+      {{template "chat_damage_building_nearby" .}}
+    {{- else if eq .Type "damage_settlement_building"}}
+      {{template "chat_damage_settlement_building" .}}
+    {{- else if eq .Type "damage_building_inside"}}
+      {{template "chat_damage_building_inside" .}}
+    {{- else if eq .Type "destroyed_nearby"}}
+      {{template "chat_destroyed_nearby" .}}
+    {{- else if eq .Type "destroyed_inside"}}
+      {{template "chat_destroyed_inside" .}}
+    {{- else if eq .Type "destroyed_settlement_building"}}
+      {{template "chat_destroyed_settlement_building" .}}
+    {{- else if eq .Type "dig"}}
+      {{template "chat_dig" .}}
+    {{- else if eq .Type "drop"}}
+      {{template "chat_drop" .}}
+    {{- else if eq .Type "drowning"}}
+      {{template "chat_drowning" .}}
+    {{- else if eq .Type "election"}}
+      {{template "chat_election" .}}
+    {{- else if eq .Type "evicted"}}
+      {{template "chat_evicted" .}}
+    {{- else if eq .Type "evicted_settlement"}}
+      {{template "chat_evicted_settlement" .}}
+    {{- else if eq .Type "fed"}}
+      {{template "chat_fed" .}}
+    {{- else if eq .Type "feed"}}
+      {{template "chat_feed" .}}
+    {{- else if eq .Type "fill"}}
+      {{template "chat_fill" .}}
+    {{- else if eq .Type "give"}}
+      {{template "chat_give" .}}
+    {{- else if eq .Type "given"}}
+      {{template "chat_given" .}}
+    {{- else if eq .Type "give_nearby"}}
+      {{template "chat_give_nearby" .}}
+    {{- else if eq .Type "harvest"}}
+      {{template "chat_harvest" .}}
+    {{- else if eq .Type "heal"}}
+      {{template "chat_heal" .}}
+    {{- else if eq .Type "healed"}}
+      {{template "chat_healed" .}}
+    {{- else if eq .Type "heal_nearby"}}
+      {{template "chat_heal_nearby" .}}
+    {{- else if eq .Type "hungry"}}
+      {{template "chat_hungry" .}}
+    {{- else if eq .Type "join"}}
+      {{template "chat_join" .}}
+    {{- else if eq .Type "join_nearby"}}
+      {{template "chat_join_nearby" .}}
+    {{- else if eq .Type "kicked_from_settlement"}}
+      {{template "chat_kicked_from_settlement" .}}
+    {{- else if eq .Type "kicked"}}
+      {{template "chat_kicked" .}}
+    {{- else if eq .Type "kick_out"}}
+      {{template "chat_kick_out" .}}
+    {{- else if eq .Type "kick_out_nearby"}}
+      {{template "chat_kick_out_nearby" .}}
+    {{- else if eq .Type "kicked_out"}}
+      {{template "chat_kicked_out" .}}
+    {{- else if eq .Type "learned"}}
+      {{template "chat_learned" .}}
+    {{- else if eq .Type "left"}}
+      {{template "chat_left" .}}
+    {{- else if eq .Type "left_nearby"}}
+      {{template "chat_left_nearby" .}}
+    {{- else if eq .Type "nonprovisional"}}
+      {{template "chat_nonprovisional" .}}
+    {{- else if eq .Type "ocarina"}}
+      {{template "chat_ocarina" .}}
+    {{- else if eq .Type "ocarina_nearby"}}
+      {{template "chat_ocarina_nearby" .}}
+    {{- else if eq .Type "quarry"}}
+      {{template "chat_quarry" .}}
+    {{- else if eq .Type "repair"}}
+      {{template "chat_repair" .}}
+    {{- else if eq .Type "repair_nearby"}}
+      {{template "chat_repair_nearby" .}}
+    {{- else if eq .Type "revive"}}
+      {{template "chat_revive" .}}
+    {{- else if eq .Type "revived"}}
+      {{template "chat_revived" .}}
+    {{- else if eq .Type "revive_nearby"}}
+      {{template "chat_revive_nearby" .}}
+    {{- else if eq .Type "sacrifice"}}
+      {{template "chat_sacrifice" .}}
+    {{- else if eq .Type "search"}}
+      {{template "chat_search" .}}
+    {{- else if eq .Type "settled"}}
+      {{template "chat_settled" .}}
+    {{- else if eq .Type "settled_nearby"}}
+      {{template "chat_settled_nearby" .}}
+    {{- else if eq .Type "settlement_removed"}}
+      {{template "chat_settlement_removed" .}}
+    {{- else if eq .Type "social"}}
+      {{- if or (eq .Volume "") (eq .Volume "say")}}
+        {{template "chat_social_say" .}}
+      {{- else if eq .Volume "emote"}}
+        {{template "chat_social_emote" .}}
+      {{- else if eq .Volume "ooc"}}
+        {{template "chat_social_ooc" .}}
+      {{- else if eq .Volume "settlement"}}
+        {{template "chat_social_settlement" .}}
+      {{- else if eq .Volume "shout"}}
+        {{template "chat_social_shout" .}}
+      {{- else if eq .Volume "whisper"}}
+        {{template "chat_social_whisper" .}}
+      {{- else}}
+        <div class="social social-unknown"><span class="label label-danger">{{.Volume}}</span> <a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a>: <span>"{{.Text}}".</span><div class="time">{{.TimeAgo}}</div></div>
+      {{- end}}
+    {{- else if eq .Type "sow"}}
+      {{template "chat_sow" .}}
+    {{- else if eq .Type "storm_damage_building_exterior"}}
+      {{template "chat_storm_damage_building_exterior" .}}
+    {{- else if eq .Type "storm_damage_building_interior"}}
+      {{template "chat_storm_damage_building_interior" .}}
+    {{- else if eq .Type "take"}}
+      {{template "chat_take" .}}
+    {{- else if eq .Type "take_nearby"}}
+      {{template "chat_take_nearby" .}}
+    {{- else if eq .Type "unlearned"}}
+      {{template "chat_unlearned" .}}
+    {{- else if eq .Type "water"}}
+      {{template "chat_water" .}}
+    {{- else if eq .Type "write"}}
+      {{template "chat_write" .}}
+    {{- else if eq .Type "write_nearby"}}
+      {{template "chat_write_nearby" .}}
+    {{- else}}
+      <div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">{{.SenderName}}</a><i> ??? ({{.Type}}) ??? </i><div class="time">{{.TimeAgo}}</div></div>
+    {{- end}}
+  </div>
+  {{- end}}
+  {{- if and (ne .ChatOrigin "history") (ne .ChatOrigin "settlement")}}
+  <div class="more text-center"><a class="btn btn-default" href="/game/chat?page=2">More</a></div>
+  {{- end}}
+</div>
+{{- end}}
+{{end}}
+
+{{define "chat_announcement"}}<div class="announcement"><div><strong>Game Update</strong></div><div class="time">{{.TimeAgo}}</div> <i>from Shintolin developers</i><hr><div>{{.AnnouncementHTML}}</div></div>{{end}}
+
+{{define "chat_attack"}}<div class="action">
+  {{- if .Payload.Damage}} You {{.WeaponHitVerb}} {{if .Payload.TargetCreature}}the <span class="target">{{.TargetCreatureName}}</span>{{else}}<a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>{{end}} with a {{.WeaponName}} for <span class="damage">{{.Payload.Damage}} HP</span> damage{{if and .Payload.Kill .Payload.TargetCreature}}, killing it! {{else if .Payload.Kill}}, <span class="knockout">knocking them out</span>! {{if eq .Payload.Frags 1}}You also stole a frag from them. {{else if .Payload.Frags}}You also stole {{.Payload.Frags}} frags from them. {{end}}{{if .Payload.KickedFromSettlement}}They are now no longer a provisional resident of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>! {{end}}{{else}}. {{end}}{{if .Payload.Broken.Flag}}Your cherished {{.WeaponName}} breaks! You throw away the useless pieces in disgust. {{end}}
+  {{- else}} You {{.WeaponMissVerb}} {{if .Payload.TargetCreature}}the <span class="target">{{.TargetCreatureName}}</span>{{else}}<a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>{{end}} with {{if not .WeaponSuppressArticle}}a {{end}}{{.WeaponName}} and <span class="missed">missed</span>. {{end}}
+  {{- if eq .Payload.Response "miss"}} The <span class="target">{{.TargetCreatureName}}</span> attacked you back and <span class="missed">missed</span>. {{else if eq .Payload.Response "hit"}}{{if .Payload.ResponseKill}} The <span class="target">{{.TargetCreatureName}}</span> attacked you back and hit you for <span class="damage">{{.Payload.ResponseDamage}} HP</span> damage, <span class="knockout">knocking you out</span>! {{else}} The <span class="target">{{.TargetCreatureName}}</span> attacked you back and hit you for <span class="damage">{{.Payload.ResponseDamage}} HP</span> damage! {{end}}{{else if eq .Payload.Response "flee"}} The <span class="target">{{.TargetCreatureName}}</span> fled the area. {{end}}
+  {{- if .LootText}} You looted {{.LootText}}. {{end}}
+  <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_attack_nearby"}}<div class="action">
+  {{- if .Payload.Damage}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> {{.WeaponHitVerb}} {{if .Payload.TargetCreature}}the <span class="target">{{.TargetCreatureName}}</span>{{else}}<a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>{{end}} with a {{.WeaponName}} for <span class="damage">{{.Payload.Damage}} HP</span> damage{{if and .Payload.Kill .Payload.TargetCreature}}, killing it! {{else if .Payload.Kill}}, <span class="knockout">knocking them out</span>! {{if .Payload.KickedFromSettlement}}They are now no longer a provisional resident of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>! {{end}}{{else}}. {{end}}{{if .Payload.Broken.Flag}}Their {{.WeaponName}} breaks! They throw away the useless pieces in disgust. {{end}}
+  {{- else}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> {{.WeaponMissVerb}} {{if .Payload.TargetCreature}}the <span class="target">{{.TargetCreatureName}}</span>{{else}}<a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>{{end}} with a {{.WeaponName}} and <span class="missed">missed</span>. {{end}}
+  {{- if eq .Payload.Response "miss"}} The <span class="target">{{.TargetCreatureName}}</span> attacked them back and <span class="missed">missed</span>. {{else if eq .Payload.Response "hit"}}{{if .Payload.ResponseKill}} The <span class="target">{{.TargetCreatureName}}</span> attacked them back and hit for <span class="damage">{{.Payload.ResponseDamage}} HP</span> damage, <span class="knockout">knocking them out</span>! {{else}} The <span class="target">{{.TargetCreatureName}}</span> attacked them back and hit for <span class="damage">{{.Payload.ResponseDamage}} HP</span> damage! {{end}}{{else if eq .Payload.Response "flee"}} The <span class="target">{{.TargetCreatureName}}</span> fled the area. {{end}}
+  <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_attacked"}}<div class="action">
+  {{- if .Payload.Damage}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> {{.WeaponHitVerb}} you with a {{.WeaponName}} for <span class="damage">{{.Payload.Damage}} HP</span> damage{{if .Payload.Kill}} and <span class="knockout">knocked you out</span>! {{if eq .Payload.Frags 1}}They also stole a frag from you. {{else if .Payload.Frags}}They also stole {{.Payload.Frags}} frags from you. {{end}}{{if .Payload.KickedFromSettlement}}You are now no longer a resident of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>! {{end}}{{else}}. {{end}}{{if .Payload.Broken.Flag}}Their {{.WeaponName}} breaks! They throw away the useless pieces in disgust. {{end}}
+  {{- else}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> {{.WeaponHitVerb}} you with a {{.WeaponName}} and <span class="missed">missed</span>. {{end}}
+  <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_autoeat"}}<div class="action">Feeling hungry, you ate the {{.FoodName}} you were carrying. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_built"}}<div class="action">You built a {{.BuildingName}}. {{if .BrokenItemNames}}{{range .BrokenItemNames}}Your cherished {{.}} breaks! {{end}}You throw away the useless pieces in disgust. {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_built_nearby"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> built a {{.BuildingName}}. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_campfire_low"}}<div class="action">The light from the nearby campfire begins to wane. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_campfire_destroyed"}}<div class="action">The nearby campfire burned away to nothing. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_changed_vote"}}<div class="action">{{if .Payload.VotingForID}}You are now casting your vote for <a href="/profile/{{.Payload.VotingForSlug}}">@{{.Payload.VotingForName}}</a>. {{else}}You are no longer casting a vote in the election.{{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_chop"}}<div class="action">You chop down a tree with your {{.ToolName}}, taking the heavy log. {{if .Payload.Broken.Flag}}Your cherished {{.ToolName}} breaks! You throw away the useless pieces in disgust.{{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_craft"}}<div class="action">You craft {{.GivesText}}.{{if .BrokenItemNames}} {{range .BrokenItemNames}}Your cherished {{.}} breaks! {{end}}You throw away the useless pieces in disgust. {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_damage_building"}}<div class="action">
+  {{- if .Payload.Hit}} You {{.WeaponHitVerb}} the <span class="target">{{.BuildingName}}</span> with a {{.WeaponName}} for <span class="damage">{{.Payload.Damage}} HP</span> damage{{if .Payload.Destroyed}}, <span class="knockout">destroying it</span>! {{else}}. {{end}}{{if .Payload.Broken.Flag}}Your cherished {{.WeaponName}} breaks! You throw away the useless pieces in disgust. {{end}}
+  {{- else}} You {{.WeaponMissVerb}} the <span class="target">{{.BuildingName}}</span> with a {{.WeaponName}} and <span class="missed">missed</span>. {{end}}
+  <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_damage_building_nearby"}}<div class="action">
+  {{- if .Payload.Hit}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> {{.WeaponHitVerb}} the <span class="target">{{.BuildingName}}</span> with a {{.WeaponName}} for <span class="damage">{{.Payload.Damage}} HP</span> damage{{if .Payload.Destroyed}}, destroying it! {{else}}. {{end}}{{if .Payload.Broken.Flag}}Their cherished {{.WeaponName}} broke! {{end}}
+  {{- else}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> {{.WeaponMissVerb}} the <span class="target">{{.BuildingName}}</span> with a {{.WeaponName}} and <span class="missed">missed</span>. {{end}}
+  <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_damage_building_inside"}}<div class="action">
+  {{- if .Payload.Hit}}You hear someone outside {{.WeaponIngVerb}} the <span class="target">{{.BuildingName}}</span> with a {{.WeaponName}} for <span class="damage">{{.Payload.Damage}} HP</span> damage{{if .Payload.Destroyed}}, and the building starts to fall down around you! {{else}}. {{end}}{{if .Payload.Broken.Flag}}Their cherished {{.WeaponName}} broke! {{end}}
+  {{- else}}You hear someone outside {{.WeaponIngVerb}} the <span class="target">{{.BuildingName}}</span> with a {{.WeaponName}} and <span class="missed">missed</span>. {{end}}
+  <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_damage_settlement_building"}}<div class="action"><em>
+  {{- if .Payload.Hit}}Guards report someone has {{.WeaponHitVerb}} the <span class="target">{{.BuildingName}}</span> in <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a> with a {{.WeaponName}} for <span class="damage">{{.Payload.Damage}} HP</span> damage{{if .Payload.Destroyed}}, destroying it! {{else}}. {{end}}{{if .Payload.Broken.Flag}}Their cherished {{.WeaponName}} broke! {{end}}
+  {{- else}}Guards report someone has {{.WeaponMissVerb}} the <span class="target">{{.BuildingName}}</span> with a {{.WeaponName}} and <span class="missed">missed</span>. {{end}}
+  </em><div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_destroyed_inside"}}<div class="action">The {{.BuildingName}} was destroyed by <a href="/profile/{{.Payload.DestroyerSlug}}">@{{.Payload.DestroyerName}}</a>. You rush out into the open air as debris falls down around you. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_destroyed_nearby"}}<div class="action">The nearby {{.BuildingName}} was destroyed by <a href="/profile/{{.Payload.DestroyerSlug}}">@{{.Payload.DestroyerName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_destroyed_settlement_building"}}<div class="action">Guards report that the {{.BuildingName}} in <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a> was destroyed by <a href="/profile/{{.Payload.DestroyerSlug}}">@{{.Payload.DestroyerName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_dig"}}<div class="action">{{if .Payload.Found}}Digging a hole, you find a <strong>{{.FoundName}}</strong>! {{else}}You dig a hole, but find nothing of use. {{end}}{{if .Payload.Broken.Flag}}Your cherished {{.BrokenSingleName}} breaks! You throw away the useless pieces in disgust.{{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_drop"}}<div class="action">You drop {{.Payload.Quantity}}x {{.ItemName}}. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_drowning"}}<div class="action">You take <span class="damage">{{.Payload.Damage}} HP</span> damage as you struggle to hold your head above the water. {{if .Payload.Kill}}The surface fades away above you as <span class="knockout">you drown</span>.{{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_election"}}<div class="action"><a href="/profile/{{.Payload.WinnerSlug}}">@{{.Payload.WinnerName}}</a> has defeated <a href="/profile/{{.Payload.LoserSlug}}">@{{.Payload.LoserName}}</a> to become {{.Payload.LeaderTitle}} of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_evicted"}}<div class="action">You have been kicked out of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a> by its leader, <a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_evicted_settlement"}}<div class="action"><a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a> has been kicked out of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a> by its leader, <a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_fed"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> fed <b>you</b> {{.ItemName}}. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_feed"}}<div class="action">{{if eq .SenderSlug .Payload.TargetSlug}}You ate the {{.ItemName}}.{{else}}You fed the {{.ItemName}} to <a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>.{{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_fill"}}<div class="action">You filled a pot with water. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_give"}}<div class="action">You gave {{.Payload.Quantity}}x {{.ItemName}} to {{if .Payload.Building}}the {{.BuildingName}}. {{else}}<a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>. {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_given"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> gave you {{.Payload.Quantity}}x {{.ItemName}}. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_give_nearby"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> gave {{.Payload.Quantity}}x {{.ItemName}} to {{if .Payload.Building}}the {{.BuildingName}}. {{else}}<a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>. {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_harvest"}}<div class="action">You harvest {{.Payload.Amount}} wheat from the field. {{if le .Payload.Remaining 0}}The field has been completely harvested. {{else if le .Payload.Remaining 10}}The field is almost completely harvested. {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_heal"}}<div class="action">You use a {{.ItemName}} on {{if eq .SenderSlug .Payload.TargetSlug}}yourself{{else}}<a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>{{end}}, healing <span class="heal">{{.Payload.Amount}} HP</span>.{{if .ViewerHasTriage}}{{if gt .Payload.Remaining 0}} {{.Payload.Remaining}} HP remains unhealed. {{else}} No HP remains unhealed. {{end}}{{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_healed"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> uses {{.ItemName}} on you, healing <span class="heal">{{.Payload.Amount}} HP</span>. {{if gt .Payload.Remaining 0}}{{.Payload.Remaining}} HP remains unhealed. {{else}}No HP remains unhealed. {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_heal_nearby"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> uses a {{.ItemName}} on {{if eq .SenderSlug .Payload.TargetSlug}}themself{{else}}<a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>{{end}} healing <span class="heal">{{.Payload.Amount}} HP</span>.{{if .ViewerHasTriage}}{{if gt .Payload.Remaining 0}} {{.Payload.Remaining}} HP remains unhealed. {{else}} No HP remains unhealed. {{end}}{{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_hungry"}}<div class="action">Weakened by lack of food, you lost {{.Payload.HPLost}} HP and {{.Payload.HPMaxLost}} Max HP. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_join"}}<div class="action">You pledge allegiance to <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>. You must survive the day to be entitled to its privileges. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_join_nearby"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> has pledged allegiance to the settlement of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_kicked_from_settlement"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> has kicked <a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a> out of the settlement of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>!<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_kicked"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> kicked you out of the {{.BuildingName}}.<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_kick_out"}}<div class="action">You kick <a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a> out of the {{.BuildingName}}.<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_kick_out_nearby"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> kicked <a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a> out of the {{.BuildingName}}.<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_kicked_out"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> dazed <a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>. <a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a> is now no longer a provisional resident of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>!<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_learned"}}<div class="action">You have learned the arts of {{.Payload.SkillName}}. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_left"}}<div class="action">You are no longer a resident of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_left_nearby"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> is no longer a resident of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_nonprovisional"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a>'s provisional period is over and they are now a full-fledged resident of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_ocarina"}}<div class="action">You play a lively melody {{if .Payload.TargetID}}for <a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a> {{end}}on your ocarina. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_ocarina_nearby"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> plays a lively melody {{if .Payload.TargetID}}for <a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a> {{end}}on their ocarina. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_quarry"}}<div class="action">{{if .Payload.Success}}Chipping away at the rock face, you manage to work free a large boulder. {{else}}You chip away at the rock face, but fail to remove anything. {{end}}{{if .Payload.Broken.Flag}}Your cherished {{.ToolName}} breaks! You throw away the useless pieces in disgust.{{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_repair"}}<div class="action">{{if .RepairSuccessYou}}You <span class="heal">{{.RepairSuccessYou}}</span>. {{else}}You repaired the {{.BuildingName}} for <span class="heal">{{.RepairHP}} HP</span>. {{end}}{{if .BrokenItemNames}}{{range .BrokenItemNames}}Your cherished {{.}} breaks! {{end}}You throw away the useless pieces in disgust. {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_repair_nearby"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a>{{if .RepairSuccessNearby}} <span class="heal">{{.RepairSuccessNearby}}</span>. {{else}} repaired the {{.BuildingName}} for <span class="heal">{{.RepairHP}} HP</span>. {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_revive"}}<div class="action"><div>You use {{.ItemName}} on <a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>. <span class="revive">Their daze begins to subside.</span></div><div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_revived"}}<div class="action">{{if .IsSelfSender}}You revive yourself and heal <span class="heal">{{.Payload.Amount}} HP</span>. {{else}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> uses {{.ItemName}} on you. <span class="revive">You feel your daze begin to subside.</span>{{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_revive_nearby"}}<div class="action">{{if eq .SenderID .Payload.TargetID}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> revives themself, healing <span class="heal">{{.Payload.Amount}} HP</span>. {{else}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> uses {{.ItemName}} on <a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>. <span class="revive">Their daze begins to subside.</span>{{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_sacrifice"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> has sacrificed {{.Payload.Count}}x {{.ItemName}} to the gods of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a>! The settlement has gained {{.Payload.Favor}} favor!<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_search"}}<div class="action">{{if .Payload.Unsearchable}}There appears to be nothing to find here. {{else}}You search the area and find {{if .Payload.Item}}{{if gt .Payload.Count 1}}{{.Payload.Count}}x {{else}}a {{end}}<strong>{{.ItemName}}</strong>{{else}}nothing of use{{end}}{{if .Payload.Abandoned}}, which someone had abandoned{{end}}. {{if .SearchOddsText}}{{.SearchOddsText}} {{end}}{{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_settled"}}<div class="action">You have established the settlement of <a href="/settlements/{{.SettledSlug}}">{{.SettledName}}</a>. May it grow and prosper. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_settled_nearby"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> established the settlement of <a href="/settlements/{{.SettledSlug}}">{{.SettledName}}</a>. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_settlement_removed"}}<div class="action">The settlement of <a href="/settlements/{{.Payload.SettlementSlug}}">{{.Payload.SettlementName}}</a> has been wiped off the map by <a href="/profile/{{.Payload.DestroyerSlug}}">@{{.Payload.DestroyerName}}</a>! <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_social_say"}}<div class="social social-say">{{if .IsSelfSender}}You say, {{else}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> says, {{end}}"{{.Text}}".<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_social_emote"}}<div class="social social-emote">{{if .IsSelfSender}}You {{else}}You see <a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> {{end}}{{.Text}}.<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_social_ooc"}}<div class="social social-ooc"><span class="label label-default">OOC</span> <a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a>: <span>{{.Text}}</span><div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_social_settlement"}}<div class="social social-ooc"><span class="label label-success">Settlement</span> <a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a>: <span>{{.Text}}</span><div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_social_shout"}}<div class="social social-shout">{{if .IsSelfSender}}You shout, {{else}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> shouts, {{end}}"{{.Text}}".<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_social_whisper"}}<div class="social social-whisper">{{if .IsSelfSender}}You whisper, {{else}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> whispers, {{end}}"{{.Text}}"{{if .Payload.TargetID}}{{if .IsSelfTarget}} to you. {{else}} to <a class="target" href="/profile/{{.Payload.TargetSlug}}">@{{.Payload.TargetName}}</a>. {{end}}{{else}}. {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_sow"}}<div class="action">You sow the field. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_storm_damage_building_exterior"}}<div class="action">A storm blew across the land doing {{.Payload.Damage}} damage to the {{.BuildingName}}. {{if .Payload.Destroyed}}The {{.BuildingName}} was destroyed! {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_storm_damage_building_interior"}}<div class="action">A storm blew across the land doing {{.Payload.Damage}} damage to the {{.BuildingName}}. {{if .Payload.Destroyed}}The {{.BuildingName}} was destroyed! You rush out into the open air as debris falls down around you. {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_take"}}<div class="action">You took {{.Payload.Quantity}}x {{.ItemName}} from the {{.BuildingName}}. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_take_nearby"}}<div class="action"><a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> took {{.Payload.Quantity}}x {{.ItemName}} from the {{.BuildingName}}. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_unlearned"}}<div class="action">You have unlearned the arts of {{.Payload.SkillName}}. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_water"}}<div class="action">You water the field. <div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_write"}}<div class="action">{{if .Payload.Outside}}You write '<span class="message">{{.Payload.Message}}</span>' on the {{.BuildingName}}. {{else}}You write '<span class="message">{{.Payload.Message}}</span>' on the walls. {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}
+
+{{define "chat_write_nearby"}}<div class="action">{{if .Payload.Outside}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> wrote '<span class="message">{{.Payload.Message}}</span>' on the {{.BuildingName}}. {{else}}<a class="neutral" href="/profile/{{.SenderSlug}}">@{{.SenderName}}</a> wrote '<span class="message">{{.Payload.Message}}</span>' on the walls. {{end}}<div class="time">{{.TimeAgo}}</div></div>{{end}}

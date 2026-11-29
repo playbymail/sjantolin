@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS characters (
     last_action            INTEGER NOT NULL,
     last_death             INTEGER,
     last_revived           INTEGER NOT NULL,
+    revivable_hp           INTEGER,
     created                INTEGER NOT NULL,
     level                  INTEGER NOT NULL DEFAULT 1,
     level_crafter          INTEGER NOT NULL DEFAULT 0,

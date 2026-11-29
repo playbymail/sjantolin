@@ -428,24 +428,6 @@ func registerErrorCode(err error) (string, bool) {
 	return "", false
 }
 
-// handleGameStub serves an auth-protected landing page at /game until Phase 4
-// implements the full read-only game screen.
-func (s *server) handleGameStub(w http.ResponseWriter, r *http.Request) {
-	if s.store == nil {
-		http.Error(w, "database not configured", http.StatusServiceUnavailable)
-		return
-	}
-	v, ok := s.loadAndTrack(w, r)
-	if !ok {
-		return
-	}
-	if v.Character == nil {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
-		return
-	}
-	s.templates.renderPage(w, "game_stub.html", s.basePageData(v))
-}
-
 func renderAllReleaseNotes() ([]renderedReleaseNote, error) {
 	notes, err := loadAndRenderReleaseNotes()
 	if err != nil {

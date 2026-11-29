@@ -223,7 +223,7 @@ Each phase ends with passing `go vet ./...` and `go test ./...`, a version bump 
 3. **Accounts, sessions, and website pages.** *(Done.)*
    Website layout, `/`, `/login`, `/logout`, `/register`, `/reset-password`, `/updates` (release notes), `/faq`, `/discord`, `/sotg/2015-07-17`, rate limiting, `track_hits`, `http.CrossOriginProtection`.
    *Done when:* a player can register, log in, log out, and browse all public website pages.
-4. **Read-only game view.**
+4. **Read-only game view.** *(Done.)*
    `/game` rendering (5x5 map grid, terrain/building resolution, top/bottom stats, flavor, encumbrance, hunger debuff, recovery calculation, available action menus, chat/event feed with all 75 message templates).
    *Done when:* a logged-in player sees the complete game screen for their exterior/interior tile.
 5. **Actions, movement, chat, and skills.**
@@ -263,8 +263,14 @@ Fix (bugs, crashes, security):
 - `data/buildings/shrine_fertility.coffee` repair recipe referenced `water_pot` and `stone_sickle` instead of `pot_water` and `sickle_stone`. Fixed in `internal/data/buildings.go` so recipe validation passes.
 - `data/map-backups/bootstrap.tsv` is an outdated map referencing pre-migration terrain `grassland` and archived region `midlands` (`data/regions-old/`), whereas `data/map-backups/shintolin.tsv` (4,466 tiles) matches all current terrains and regions. `internal/data` embeds `shintolin.tsv` and `bootstrap` defaults to it.
 - `data/terrains/grassland_1.coffee` declared `dig_odds: (tile, character)` with reversed parameter order so diminishing returns read `character.searches` instead of `tile.searches`. Fixed: `dig_odds` uses the tile's `searches` like `forest_1` and `floodplain`.
+- `apps/game/views/game/chat/` had minor template bugs: `kicked_from_settlement.pug` omitted the `msg` argument to `+timestamp()`, `attack_nearby.pug` and `attacked.pug` used literal backticks inside `<a href=...>`, `damage_building_nearby.pug` misspelled `span.target` as `span.taret`, and `announce.pug` interpolated raw `!{msg.text}`. Fixed in `internal/web/templates/chat_messages.html` (announcements render via `goldmark` with raw HTML disabled).
+- `apps/game/views/_layout.pug` embedded the legacy `tag.getdrip.com` tracking script and used a `GET /logout` link. Omitted Drip and replaced logout with a `POST /logout` form in `layout_game.html`.
+- `data/actions/kick_out.coffee` tagged `kick_out` as `category: 'target'` even though `actions-building.pug` renders it on the Building tab. Counted under Building in `internal/game/actions.go` so empty-tab messages stay accurate.
 
 Preserve and document (game rules & balance — audit further in Phases 2–6):
+- `apps/game/routes/game.coffee` uses `MAX_WEIGHT = 50` for the HUD encumbrance tier/bar while `queries/cost_to_enter.coffee` uses `MAX_WEIGHT = 70` for doubling movement AP. Preserved as `game.MaxDisplayWeight` (50) and `game.MaxMoveWeight` (70).
+- `queries/calculate_hunger_debuff.coffee` always returns `0`. Preserved in `game.CalculateHungerDebuff`.
+- `data/actions/field_sow.coffee` checks `ic.count > COUNT` (`> 10`, requiring 11+ wheat to sow 10). Preserved in `game.ComputeAvailableActions`.
 - `data/buildings/guardstand.coffee` references `MAX_OCCUPANCY` without defining it (`length <= undefined` is always false, giving 0 recovery); `guardstand_pre` is also `developer: true`. Documented via `RecoverySpec.BrokenZeroOccupancy` in `internal/data/buildings.go`.
 - `data/items/huckleberry.coffee` returns literal `0.5` in Winter instead of `odds * 0.5`. Preserved via `Item.WinterSearchLiteral`.
 - `data/terrains/lake_shore.coffee` returns `{stone: 0.25}` directly without `define_loot_table` (no search diminishing returns). Preserved via `Terrain.SearchNoDiminishing`.

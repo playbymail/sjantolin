@@ -167,6 +167,14 @@ func fromNullableUnix(stmt *sqlite.Stmt, col int) *time.Time {
 	return &t
 }
 
+func fromNullableInt(stmt *sqlite.Stmt, col int) *int {
+	if stmt.ColumnIsNull(col) {
+		return nil
+	}
+	v := stmt.ColumnInt(col)
+	return &v
+}
+
 func nullableID(id int) any {
 	if id == 0 {
 		return nil

@@ -29,6 +29,7 @@ type Character struct {
 	LastAction            time.Time
 	LastDeath             *time.Time
 	LastRevived           time.Time
+	RevivableHP           *int
 	Created               time.Time
 	Level                 int
 	LevelCrafter          int
@@ -93,7 +94,7 @@ type BadgeGrant struct {
 
 const characterColumns = `id, is_creature, creature_type, slug, name, email, password_hash,
 	x, y, z, hp, hp_max, ap_milli, recovery_milli, hunger,
-	last_action, last_death, last_revived, created,
+	last_action, last_death, last_revived, revivable_hp, created,
 	level, level_crafter, level_warrior, level_herbalist, level_wanderer,
 	xp_crafter, xp_warrior, xp_herbalist, xp_wanderer,
 	kills, frags, deaths, revives, bio, image_url, title,
@@ -119,28 +120,29 @@ func scanCharacter(stmt *sqlite.Stmt) *Character {
 		LastAction:            fromUnix(stmt.ColumnInt64(15)),
 		LastDeath:             fromNullableUnix(stmt, 16),
 		LastRevived:           fromUnix(stmt.ColumnInt64(17)),
-		Created:               fromUnix(stmt.ColumnInt64(18)),
-		Level:                 stmt.ColumnInt(19),
-		LevelCrafter:          stmt.ColumnInt(20),
-		LevelWarrior:          stmt.ColumnInt(21),
-		LevelHerbalist:        stmt.ColumnInt(22),
-		LevelWanderer:         stmt.ColumnInt(23),
-		XPCrafter:             stmt.ColumnInt(24),
-		XPWarrior:             stmt.ColumnInt(25),
-		XPHerbalist:           stmt.ColumnInt(26),
-		XPWanderer:            stmt.ColumnInt(27),
-		Kills:                 stmt.ColumnInt(28),
-		Frags:                 stmt.ColumnInt(29),
-		Deaths:                stmt.ColumnInt(30),
-		Revives:               stmt.ColumnInt(31),
-		Bio:                   stmt.ColumnText(32),
-		ImageURL:              stmt.ColumnText(33),
-		Title:                 stmt.ColumnText(34),
-		SettlementID:          stmt.ColumnInt(35),
-		SettlementJoined:      fromNullableUnix(stmt, 36),
-		SettlementProvisional: stmt.ColumnBool(37),
-		Developer:             stmt.ColumnBool(38),
-		Banned:                stmt.ColumnBool(39),
+		RevivableHP:           fromNullableInt(stmt, 18),
+		Created:               fromUnix(stmt.ColumnInt64(19)),
+		Level:                 stmt.ColumnInt(20),
+		LevelCrafter:          stmt.ColumnInt(21),
+		LevelWarrior:          stmt.ColumnInt(22),
+		LevelHerbalist:        stmt.ColumnInt(23),
+		LevelWanderer:         stmt.ColumnInt(24),
+		XPCrafter:             stmt.ColumnInt(25),
+		XPWarrior:             stmt.ColumnInt(26),
+		XPHerbalist:           stmt.ColumnInt(27),
+		XPWanderer:            stmt.ColumnInt(28),
+		Kills:                 stmt.ColumnInt(29),
+		Frags:                 stmt.ColumnInt(30),
+		Deaths:                stmt.ColumnInt(31),
+		Revives:               stmt.ColumnInt(32),
+		Bio:                   stmt.ColumnText(33),
+		ImageURL:              stmt.ColumnText(34),
+		Title:                 stmt.ColumnText(35),
+		SettlementID:          stmt.ColumnInt(36),
+		SettlementJoined:      fromNullableUnix(stmt, 37),
+		SettlementProvisional: stmt.ColumnBool(38),
+		Developer:             stmt.ColumnBool(39),
+		Banned:                stmt.ColumnBool(40),
 	}
 }
 
@@ -254,6 +256,25 @@ func (tx *Tx) CharactersAt(x, y, z int) ([]*Character, error) {
 	return tx.manyCharacters("SELECT "+characterColumns+" FROM characters WHERE x = ? AND y = ? AND z = ? ORDER BY id", x, y, z)
 }
 
+// CharactersInRect returns all characters (players and creatures) on floor z
+// with x in [minX, maxX] and y in [minY, maxY], ordered by ID.
+func (tx *Tx) CharactersInRect(minX, maxX, minY, maxY, z int) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE z = ? AND x BETWEEN ? AND ? AND y BETWEEN ? AND ? ORDER BY id",
+		z, minX, maxX, minY, maxY,
+	)
+}
+
+// DazedPlayersInSettlement returns all players in settlementID with HP <= 0,
+// ordered by name (case-insensitive).
+// Coffee: queries/dazed_players_in_settlement.coffee
+func (tx *Tx) DazedPlayersInSettlement(settlementID int) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND settlement_id = ? AND hp <= 0 ORDER BY name COLLATE NOCASE, id",
+		settlementID,
+	)
+}
+
 // AllPlayers returns all non-creature characters ordered by ID.
 // Coffee: queries/all_players.coffee
 func (tx *Tx) AllPlayers() ([]*Character, error) {
@@ -293,6 +314,28 @@ func (tx *Tx) SetCharacterDeveloper(id int, dev bool) error {
 // SetCharacterBanned toggles banned status.
 func (tx *Tx) SetCharacterBanned(id int, banned bool) error {
 	return tx.exec("UPDATE characters SET banned = ? WHERE id = ?", boolInt(banned), id)
+}
+
+// SetCharacterHP sets a character's HP directly and optionally updates last_death
+// when deathTime is non-nil.
+// Coffee: commands/update_character_hp.coffee
+func (tx *Tx) SetCharacterHP(id, hp int, deathTime *time.Time) error {
+	if deathTime != nil {
+		return tx.exec("UPDATE characters SET hp = ?, last_death = ? WHERE id = ?", hp, unix(*deathTime), id)
+	}
+	return tx.exec("UPDATE characters SET hp = ? WHERE id = ?", hp, id)
+}
+
+// SetCharacterRevivable marks a dazed character as recovering with hp.
+// Coffee: commands/use/revive.coffee
+func (tx *Tx) SetCharacterRevivable(id, hp int) error {
+	return tx.exec("UPDATE characters SET revivable_hp = ? WHERE id = ?", hp, id)
+}
+
+// ClearCharacterRevivable clears a character's recovering state.
+// Coffee: data/actions/revive_self.coffee
+func (tx *Tx) ClearCharacterRevivable(id int) error {
+	return tx.exec("UPDATE characters SET revivable_hp = NULL WHERE id = ?", id)
 }
 
 // SetCharacterPassword updates a player's bcrypt password hash.
