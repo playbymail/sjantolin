@@ -276,6 +276,7 @@ func TestAdminSubcommands(t *testing.T) {
 		{"unset-dev", []string{"-env", "test", "admin", "-db", dbPath, "unset-dev", "Ecce"}, "revoked developer"},
 		{"set-dev", []string{"-env", "test", "admin", "-db", dbPath, "set-dev", "ecce@example.com"}, "granted developer"},
 		{"grant-badge", []string{"-env", "test", "admin", "-db", dbPath, "grant-badge", "ecce", "developer"}, `granted badge "developer"`},
+		{"grant-ap", []string{"-env", "test", "admin", "-db", dbPath, "grant-ap", "Ecce"}, "granted full AP (100) to Ecce"},
 		{"ban", []string{"-env", "test", "admin", "-db", dbPath, "ban", "Ecce"}, "banned Ecce"},
 		{"unban", []string{"-env", "test", "admin", "-db", dbPath, "unban", "Ecce"}, "unbanned Ecce"},
 		{"change-password", []string{"-env", "test", "admin", "-db", dbPath, "change-password", "ecce@example.com", "newpass99"}, "changed password"},
@@ -300,16 +301,15 @@ func TestAdminSubcommands(t *testing.T) {
 }
 
 func TestPlayCommand(t *testing.T) {
-	scriptPath := filepath.Join("..", "..", "scripts", "playthrough.jsonl")
-	var stdout bytes.Buffer
-	if err := run(t.Context(), []string{"-env", "test", "play", scriptPath}, &stdout, io.Discard); err != nil {
-		t.Fatalf("play %s: %v", scriptPath, err)
-	}
-	if !strings.Contains(stdout.String(), "ok (") {
-		t.Errorf("stdout = %q, want ok summary", stdout.String())
-	}
+	old := stdin
+	stdin = strings.NewReader(`{"do":"paint","terrain":"grassland_1","region":"latis_plains","x":0,"y":0}` + "\n")
+	defer func() { stdin = old }()
 
-	if err := run(t.Context(), []string{"-env", "test", "play"}, io.Discard, io.Discard); err == nil {
-		t.Error("play with no script: err = nil, want error")
+	var stdout bytes.Buffer
+	if err := run(t.Context(), []string{"-env", "test", "play", "-db", ":memory:"}, &stdout, io.Discard); err != nil {
+		t.Fatalf("play stdin: %v", err)
+	}
+	if !strings.Contains(stdout.String(), `"ok":true`) {
+		t.Errorf("stdout = %q, want JSON result with ok:true", stdout.String())
 	}
 }

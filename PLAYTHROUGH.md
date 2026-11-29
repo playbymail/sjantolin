@@ -1,61 +1,66 @@
-# Scripted Playthrough (`sjantolin play`)
+# Play-through (`sjantolin play`)
 
-`sjantolin play` runs a deterministic, self-verifying playthrough script written as newline-delimited JSON (`.jsonl`) against an in-memory or file-backed SQLite database.
+`sjantolin play` drives the game without a web server, calling `internal/game` directly, rendering player-facing outcomes through `internal/web`'s templates, and printing one deterministic JSON object per command. See [cmd/sjantolin/README.md](cmd/sjantolin/README.md) for the full command reference.
 
 ## Running
 
-Run the repository's end-to-end playthrough script:
+Run the cheat-free organic play-through on the expanded **6,180-tile** world map:
 
 ```sh
-go run ./cmd/sjantolin -env agent play scripts/playthrough.jsonl
+go run ./cmd/sjantolin -env agent play -db :memory: -seed 1 -now 2013-01-06T12:00:00Z -no-cheats scripts/dev-map.jsonl scripts/playthrough.jsonl
 ```
 
-Useful flags:
+Run the dev-cheat feature-coverage script covering high-tier and seasonal systems:
 
 ```sh
-go run ./cmd/sjantolin -env agent play -verbose scripts/playthrough.jsonl
-go run ./cmd/sjantolin -env agent play -db tmp/play.db scripts/playthrough.jsonl
-go run ./cmd/sjantolin -env agent play -seed 42 -now 2013-01-06T12:00:00Z scripts/playthrough.jsonl
+go run ./cmd/sjantolin -env agent play -db :memory: scripts/dev-map.jsonl scripts/playthrough-features.jsonl
 ```
 
-- `-db` defaults to `:memory:` so scripts run cleanly without touching disk unless a path is supplied.
-- `-seed` sets the initial PRNG seed (default `1`).
-- `-now` sets the initial UTC wall-clock timestamp in RFC3339 format.
-- `-verbose` prints each step as it completes.
-- Passing `-` as the script path reads JSONL from standard input.
+Populate a persistent agent database with the expanded 6,180-tile world before running `serve`:
 
-`scripts/playthrough.jsonl` is also executed automatically by `go test ./...` (both in `internal/game` and `cmd/sjantolin`).
+```sh
+go run ./cmd/sjantolin -env agent play scripts/dev-map.jsonl
+go run ./cmd/sjantolin -env agent serve
+```
 
-## Script Format
+All three scripts are verified automatically by `go test ./...` (`TestDevMap`, `TestPlaythrough` across all four seasons + multiple seeds with `-no-cheats`, and `TestPlaythroughFeatures` in [cmd/sjantolin/play_test.go](cmd/sjantolin/play_test.go)).
 
-Each non-empty line in a `.jsonl` script is either:
+## The Expanded Map (`scripts/dev-map.jsonl`)
 
-- A comment line starting with `#` or `//`, or
-- A JSON object with an `"op"` field (and optional `"comment"` and `"expect_error"` fields).
+`scripts/dev-map.jsonl` starts from the 4,466-tile embedded `shintolin.tsv` world (`x -74..5`, `y -38..68`) and paints 1,714 additional non-overlapping contiguous tiles (`x -86..18`, `y -38..68`, **6,180 tiles total**):
 
-If `"expect_error"` is set, the step must fail with an error containing that substring (case-insensitive), which counts as an assertion. Unknown JSON fields are rejected so typos fail fast.
+- **Western Westwood (+360 tiles):** lush woodland (`forest_3`, `forest_4`) and a sunny settlement clearing (`grassland_1`).
+- **Eastern Latis Plains (+782 tiles):** open grasslands, dirt roads, a forest copse, and southern river floodplains.
+- **Eastern Feral Hills (+572 tiles):** rolling foothills, pine grove, and a freshwater stream.
 
-### Operations
+Daily ticks spawn wildlife across all five wild regions (`ferals`, `hermit_lake`, `latis_plains`, `northern_crags`, `westwood`).
 
-| Category | `op` | Key fields |
+## Organic Play-through (`scripts/playthrough.jsonl`, `-no-cheats`)
+
+Aside from `admin grant-ap` standing in for resting between sessions, every step uses real game actions paid in AP (verified with `-no-cheats` across Spring, Summer, Autumn, and Winter and tested over 40 season/seed runs):
+
+| # | Stage | Covered |
 |---|---|---|
-| Clock & RNG | `clock`, `advance`, `seed` | `now` (RFC3339), `duration` (e.g. `"24h"`, `"10m"`), `seed` |
-| World setup | `bootstrap`, `paint` | `map` or `tiles`, `admin`, `email`, `password`, `x`, `y`, `z`, `terrain`, `region` |
-| Accounts & admin | `register`, `login`, `admin` | `player`, `email`, `password`, `settlement`, `action` (`set-dev`, `unset-dev`, `ban`, `unban`, `grant-badge`, `change-password`), `badge` |
-| Dev helpers | `teleport`, `give_item`, `give_xp`, `replenish_ap`, `replenish_hp`, `daze`, `spawn_creature`, `construct`, `destroy_building`, `announce` | `player`, `x`, `y`, `z`, `item`, `count`, `category`, `amount`, `creature`, `as`, `building`, `text` |
-| Gameplay | `move`, `action`, `chat`, `settle`, `buy_skill`, `sell_skill` | `player`, `dir`, `action`, `item`, `recipe`, `building`, `target`, `count`/`quantity`, `message`, `text`, `name`, `skill` |
-| Profiles & governance | `update_profile`, `update_settlement`, `vote`, `promote`, `evict`, `leave_settlement` | `player`, `target`, `settlement`, `bio`, `image_url`, `title`, `motto`, `description`, `open` |
-| Ticks | `tick` | `group` (`ap`, `hourly`, `day`) |
-| Assertions | `assert_player`, `assert_tile`, `assert_settlement`, `assert_message`, `assert_view`, `assert_ranking` | See `PlayStep` in [play.go](internal/game/play.go) |
+| 1 | Accounts & profiles | Sign up `Alice` and `Bram`, verify valid and invalid `login`, grant badge, update profile |
+| 2 | Pathfinding & searching | Dijkstra `walk` across the world into Northern Crags `rockyflat`, `look`, `search` until finding loot |
+| 3 | Foraging, crafting, & skills | `forage` flint & stone, craft 6 `axe_hand`, buy `construction`, verify insufficient-XP refusal for `hafting` |
+| 4 | Westwood settlement prep | `walk` to expanded Westwood, `forage` timber, build 3 `hut`s, `enter`/`write`/`look`/`exit` with HTML escaping, buy `forest_walk` |
+| 5 | Chopping, campfire, & hafting | `chop` tree for `log`, build & fuel `campfire`, craft 2 more `axe_hand`, buy `hafting`, craft 5 `axe_stone` |
+| 6 | Founding a settlement | Buy `settling` from organic wanderer XP, verify refusal on occupied tile, build `totem` (`/game/settle`), found `Oakhold` |
+| 7 | Multiplayer chat & trade | `walk` `Bram` across the map to `Oakhold`, test `/say`, `/w`, `/me`, `/ooc`, `/shout`, `/g`, `give_player`, `drop` |
+| 8 | Governance & moderation | `settlement_join`, `promote`, `vote`, open recruitment, `signup` into open settlement, `leave_settlement`, `evict`, `ban`/`unban` |
+| 9 | Periodic ticks | `ap`, `hourly`, and two `day` ticks verifying elections and wildlife spawning across the 6,180-tile world |
+| 10 | Wildlife hunting | `walk` `Bram` around Hermit Lake into The Feral Hills and `hunt` a wild `deer` (chasing as it flees) for `pelt`, `meat_raw`, and warrior XP |
+| 11 | Herbalism, PvP, & revival | `forage` `thyme` and `bark`, craft `poultice`, knock out `Alice` in PvP, revive with `poultice` + `revive_self` |
+| 12 | Rankings | Verify `kills`, `revives`, `bigtowns`, and `active` rankings |
 
-## What `scripts/playthrough.jsonl` Covers
+## Feature-Coverage Script (`scripts/playthrough-features.jsonl`, dev cheats)
 
-1. **World bootstrap & accounts:** Loads all 4,466 tiles of `shintolin.tsv`, creates admin `Ecce`, registers multiple players, verifies valid and invalid logins, exercises admin badge granting and ban/unban, and updates a player profile.
-2. **Movement & skills:** Walks across exterior tiles, learns and unlearns skills across all four skill trees, and verifies level changes.
-3. **Crafting & gathering:** Crafts tools (`axe_hand`, `axe_stone`), searches, digs with a spade, chops forest timber, quarries rock, and fills a water pot at a freshwater stream.
-4. **Building, storage, & repair:** Builds a campfire and stockpile, inscribes text, stores and retrieves items, damages a building with a weapon, and repairs it back to full HP.
-5. **Seasonal farming:** Plows a field in Spring, sows wheat, waters it, advances through daily growth ticks into Autumn, and harvests the crop.
-6. **Settlements & shrines:** Builds huts, founds `Oakhold` with a totem pole, opens recruitment, joins/promotes/votes/evicts/leaves, enters a Hunter's Shrine, and sacrifices an ivory tusk for settlement favor.
-7. **Chat & announcements:** Exercises `/say`, `/shout`, `/w`, `/me`, `/ooc`, `/g`, and developer announcements, verifying message delivery.
-8. **Items, interiors, combat, healing, & revival:** Gives/drops items, enters/exits a hut, kicks a dazed occupant out, applies a poultice for immediate revival, heals with honeycomb, plays an ocarina, verifies inhospitable-settlement self-revive rejection and unincorporated self-revive, hunts wildlife, and completes a PvP knockout.
-9. **Ticks & rankings:** Runs `ap`, `hourly`, and `day` ticks and checks `kills`, `favor`, `bigtowns`, and `active` leaderboards.
+Uses `{"do":"dev",...}` cheats to reach and verify the remaining high-tier and seasonal systems on the same 6,180-tile world:
+
+- **Skills:** buying across all 4 trees and `sell`ing a leaf skill.
+- **Resource gathering:** `quarry` at Northern Crags `cliff_bottom`, `dig` on expanded Latis Plains `floodplain`, `fill` water pot at expanded Feral Hills `river_stream`.
+- **Stockpiles & building combat:** `build`, `write`, `give_building`, `take_building`, `attack_building`, and `repair`.
+- **Seasonal farming:** `wait until Spring`, plow `field`, `field_sow`, `field_water`, daily growth ticks, `wait until Autumn`, `field_harvest`.
+- **Shrines & favor:** build `shrine_hunter`, `enter`, `sacrifice` `ivory_tusk`, verify `favor` ranking.
+- **Interiors, revival rules, & dev tools:** `kick_out` dazed occupant, `use_self` honeycomb & ocarina, foreign-settlement self-revive rejection vs. unincorporated self-revive, `dev spawn_creature` with alias, `dev announce`, `dev destroy_building`, and `dev remove_player`.

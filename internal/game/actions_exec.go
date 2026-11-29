@@ -28,6 +28,124 @@ type actionContext struct {
 	params  ActionParams
 }
 
+// AllActionKeys returns a sorted copy of all 25 action keys accepted by ExecuteAction.
+func AllActionKeys() []string {
+	return []string{
+		"attack_building",
+		"attack_player",
+		"build",
+		"chop",
+		"craft",
+		"dig",
+		"drop",
+		"field_harvest",
+		"field_sow",
+		"field_water",
+		"fill",
+		"give_building",
+		"give_player",
+		"kick_out",
+		"quarry",
+		"repair",
+		"revive_self",
+		"sacrifice",
+		"search",
+		"settlement_join",
+		"settlement_kick",
+		"take_building",
+		"use_player",
+		"use_self",
+		"write",
+	}
+}
+
+// AvailableActionKeys returns the sorted list of action keys currently offered in a.
+func AvailableActionKeys(a *AvailableActions) []string {
+	if a == nil {
+		return []string{}
+	}
+	var out []string
+	if a.AttackBuilding != nil {
+		out = append(out, "attack_building")
+	}
+	if a.AttackPlayer != nil {
+		out = append(out, "attack_player")
+	}
+	if a.Build != nil {
+		out = append(out, "build")
+	}
+	if a.Chop != nil {
+		out = append(out, "chop")
+	}
+	if a.Craft != nil {
+		out = append(out, "craft")
+	}
+	if a.Dig != nil {
+		out = append(out, "dig")
+	}
+	if a.Drop != nil {
+		out = append(out, "drop")
+	}
+	if a.FieldHarvest != nil {
+		out = append(out, "field_harvest")
+	}
+	if a.FieldSow != nil {
+		out = append(out, "field_sow")
+	}
+	if a.FieldWater != nil {
+		out = append(out, "field_water")
+	}
+	if a.Fill != nil {
+		out = append(out, "fill")
+	}
+	if a.GiveBuilding != nil {
+		out = append(out, "give_building")
+	}
+	if a.GivePlayer != nil {
+		out = append(out, "give_player")
+	}
+	if a.KickOut != nil {
+		out = append(out, "kick_out")
+	}
+	if a.Quarry != nil {
+		out = append(out, "quarry")
+	}
+	if a.Repair != nil {
+		out = append(out, "repair")
+	}
+	if a.ReviveSelf != nil {
+		out = append(out, "revive_self")
+	}
+	if a.Sacrifice != nil {
+		out = append(out, "sacrifice")
+	}
+	if a.Search != nil {
+		out = append(out, "search")
+	}
+	if a.SettlementJoin != nil {
+		out = append(out, "settlement_join")
+	}
+	if a.SettlementKick != nil {
+		out = append(out, "settlement_kick")
+	}
+	if a.TakeBuilding != nil {
+		out = append(out, "take_building")
+	}
+	if a.UsePlayer != nil {
+		out = append(out, "use_player")
+	}
+	if a.UseSelf != nil {
+		out = append(out, "use_self")
+	}
+	if a.Write != nil {
+		out = append(out, "write")
+	}
+	if out == nil {
+		return []string{}
+	}
+	return out
+}
+
 // ExecuteAction dispatches a player action submitted to POST /game/actions/{action_key}.
 //
 // Coffee: apps/game/routes/actions.coffee

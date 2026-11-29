@@ -44,8 +44,8 @@ sjantolin -env <env> serve [-addr host:port] [-db path] [-trust-proxy]
 sjantolin -env <env> initdb [-db path]
 sjantolin -env <env> bootstrap [-db path] [-map name-or-file] [-admin name] [-email addr] [-password pw]
 sjantolin -env <env> tick [-db path] <ap|hourly|day>
-sjantolin -env <env> admin [-db path] <set-dev|unset-dev|change-password|grant-badge|ban|unban> ...
-sjantolin -env <env> play [-db path] [-seed N] [-now RFC3339] [-verbose] <script.jsonl>
+sjantolin -env <env> admin [-db path] <set-dev|unset-dev|change-password|grant-badge|grant-ap|ban|unban> ...
+sjantolin -env <env> play [-db path] [-seed n] [-now RFC3339] [-keep-going] [-no-cheats] [script ...]
 ```
 
 ## Configuration
@@ -67,7 +67,8 @@ Settings are loaded from environment files in precedence order (`.env.<env>.loca
 ```sh
 go vet ./...
 go test ./...
-go run ./cmd/sjantolin -env agent play -verbose scripts/playthrough.jsonl
+go run ./cmd/sjantolin -env agent play -db :memory: -no-cheats scripts/dev-map.jsonl scripts/playthrough.jsonl
+go run ./cmd/sjantolin -env agent play -db :memory: scripts/dev-map.jsonl scripts/playthrough-features.jsonl
 ```
 
 ## License

@@ -1,0 +1,32 @@
+# Expanded development and testing world map for Sjantolin: 6,180 tiles across all
+# six regions (x -86..18, y -38..68; north is up: y falls north, x rises east).
+#
+#   sjantolin -env agent play scripts/dev-map.jsonl
+#
+# Starts from the 4,466-tile embedded shintolin.tsv world and adds 1,714 contiguous
+# tiles across three frontier expansions with zero overlap:
+#   - Western Westwood (+360 tiles, x -86..-75, y 27..56): rich woodland & clearing
+#   - Eastern Latis Plains (+782 tiles, x -12..10, y 29..62): fertile plains & roads
+#   - Eastern Feral Hills (+572 tiles, x 6..18, y -15..28): hills, pines, and streams
+
+{"do":"bootstrap","map":"shintolin.tsv","admin":"Ecce","email":"ecce@example.com","password":"password","comment":"Load the 4,466-tile embedded shintolin.tsv world and create Ecce"}
+
+# --- Western Westwood expansion (+360 tiles: x -86..-75, y 27..56) ---
+{"do":"paint","terrain":"forest_3","region":"westwood","x":-86,"y":27,"w":12,"h":30,"comment":"Lush woodland extending The Westwood westward"}
+{"do":"paint","terrain":"forest_4","region":"westwood","x":-86,"y":27,"w":4,"h":12,"comment":"Deep old-growth northwest corner"}
+{"do":"paint","terrain":"forest_4","region":"westwood","x":-86,"y":46,"w":4,"h":11,"comment":"Deep old-growth southwest corner"}
+{"do":"paint","terrain":"grassland_1","region":"westwood","x":-81,"y":37,"w":6,"h":7,"comment":"Sunny Westwood clearing for settlements and foraging"}
+
+# --- Eastern Latis Plains expansion (+782 tiles: x -12..10, y 29..62) ---
+{"do":"paint","terrain":"grassland_1","region":"latis_plains","x":-12,"y":29,"w":23,"h":34,"comment":"Broad open grasslands east of Latis Plains"}
+{"do":"paint","terrain":"dirt","region":"latis_plains","x":-12,"y":40,"w":20,"h":1,"comment":"East-west dirt road across the expanded plains"}
+{"do":"paint","terrain":"dirt","region":"latis_plains","x":0,"y":29,"w":1,"h":24,"comment":"North-south dirt road linking Feral Hills and Latis Plains"}
+{"do":"paint","terrain":"forest_3","region":"latis_plains","x":3,"y":31,"w":6,"h":7,"comment":"Eastern copse on the plains"}
+{"do":"paint","terrain":"floodplain","region":"latis_plains","x":-12,"y":55,"w":18,"h":8,"comment":"Southern river floodplains"}
+
+# --- Eastern Feral Hills expansion (+572 tiles: x 6..18, y -15..28) ---
+{"do":"paint","terrain":"grassland_1","region":"ferals","x":6,"y":-15,"w":13,"h":44,"comment":"Rolling Feral Hills eastern frontier"}
+{"do":"paint","terrain":"hill_low_side","region":"ferals","x":11,"y":-12,"w":6,"h":14,"comment":"Eastern foothills"}
+{"do":"paint","terrain":"hill_low_top","region":"ferals","x":13,"y":-10,"w":2,"h":10,"comment":"Foothill ridge"}
+{"do":"paint","terrain":"forest_pine_3","region":"ferals","x":7,"y":6,"w":5,"h":10,"comment":"Eastern pine grove"}
+{"do":"paint","terrain":"river_stream","region":"ferals","x":14,"y":8,"w":1,"h":18,"comment":"Freshwater stream running south toward Latis Plains"}

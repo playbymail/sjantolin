@@ -400,3 +400,16 @@ func AdminGrantBadge(tx *store.Tx, d *data.Data, now time.Time, identifier, badg
 	}
 	return c, nil
 }
+
+// AdminGrantAP restores a player's AP to full (MaxAP = 100.0).
+func AdminGrantAP(tx *store.Tx, identifier string) (*store.Character, error) {
+	c, err := LookupPlayer(tx, identifier)
+	if err != nil {
+		return nil, err
+	}
+	if err := DevReplenishAP(tx, c.ID); err != nil {
+		return nil, err
+	}
+	c.APMilli = int(data.MaxAP * 1000)
+	return c, nil
+}

@@ -22,7 +22,7 @@ Current status:
 - **Phase 5 (Actions, movement, chat, and skills):** Done (all 25 game actions, 8-direction + enter/exit movement, `/game/chat` GET/POST with all 6 chat volumes, `/game/settle` GET/POST, `/game/skills` GET + buy/sell, per-character move/action/attack-building cooldowns, and unit + handler tests).
 - **Phase 6 (Ticks and scheduler):** Done (all 14 active tick jobs across `ap`, `hourly`, and `day` in `internal/game/ticks.go`, UTC wall-clock `game.Scheduler` with fresh-DB seeding and at-most-once downtime catch-up wired into `serve`, `sjantolin tick <ap|hourly|day>` CLI subcommand, and deterministic fixed-clock/seeded tick, scheduler, store, and CLI tests).
 - **Phase 7 (Remaining pages, manage app, and admin/dev tools):** Done (`/profile/{slug}` view/edit, `/settlements/{slug}` view/edit/vote/evict/promote/leave, `/rankings/{metric}` all 14 metrics, `/ip/{ip}`, `/game/map` 9x9, `/game/terrains`, `/game/dev` + all dev actions and possess/unpossess, `/manage/map` + `/manage/api/*`, `/manage/allchat`, and `sjantolin admin` CLI subcommands `set-dev`, `unset-dev`, `change-password`, `grant-badge`, `ban`, `unban`).
-- **Phase 8 (Play subcommand, verification, and cutover):** Done (`internal/game/play.go` + `sjantolin play`, `scripts/playthrough.jsonl`, `PLAYTHROUGH.md`, `tools/traceability` verifying all 195 tracked CoffeeScript files as ported or waived, `coffeescript-original` tag, removal of legacy CoffeeScript/Node/Pug/Stylus/Docker files, and updated `README.md`).
+- **Phase 8 (Play subcommand, verification, and cutover):** Done (`cmd/sjantolin/play.go` JSONL-in/JSONL-out CLI driver aligned with `../shintolin` and enhanced with structured assertions and `dev` cheats, `scripts/dev-map.jsonl` 6,180-tile map, cheat-free `scripts/playthrough.jsonl` tested across all 4 seasons and multiple seeds, `scripts/playthrough-features.jsonl`, `PLAYTHROUGH.md`, `cmd/sjantolin/README.md`, `tools/traceability` verifying all 195 tracked CoffeeScript files as ported or waived, `coffeescript-original` tag, removal of legacy CoffeeScript/Node/Pug/Stylus/Docker files, and updated `README.md`).
 
 ## Commands
 
@@ -34,8 +34,8 @@ go run ./cmd/sjantolin version                   # print version (needs no -env)
 go run ./cmd/sjantolin -env agent initdb         # create database tables; safe to repeat
 go run ./cmd/sjantolin -env agent bootstrap      # load shintolin.tsv and create admin Ecce
 go run ./cmd/sjantolin -env agent tick ap        # run one tick group (ap, hourly, or day)
-go run ./cmd/sjantolin -env agent admin set-dev Ecce # manage accounts (set-dev, unset-dev, change-password, grant-badge, ban, unban)
-go run ./cmd/sjantolin -env agent play scripts/playthrough.jsonl # run scripted playthrough
+go run ./cmd/sjantolin -env agent admin set-dev Ecce # manage accounts (set-dev, unset-dev, change-password, grant-badge, grant-ap, ban, unban)
+go run ./cmd/sjantolin -env agent play -db :memory: -no-cheats scripts/dev-map.jsonl scripts/playthrough.jsonl # organic playthrough
 go run ./cmd/sjantolin -env agent                # serve; always -env agent
 ```
 

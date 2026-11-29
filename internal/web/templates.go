@@ -9,7 +9,11 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"sync"
 	"time"
+
+	"github.com/playbymail/sjantolin/internal/data"
+	"github.com/playbymail/sjantolin/internal/game"
 )
 
 //go:embed templates/*.html
@@ -192,4 +196,34 @@ func formatOrdinalDate(t time.Time) string {
 // formatServerTime matches home.pug's moment(server_time).format("YYYY-MM-DD HH:mm:ss [h:mm A]").
 func formatServerTime(t time.Time) string {
 	return t.UTC().Format("2006-01-02 15:04:05 [3:04 PM]")
+}
+
+var (
+	chatMsgTmplOnce sync.Once
+	chatMsgTmpl     *template.Template
+	chatMsgTmplErr  error
+)
+
+// RenderMessageHTML renders a single game/chat message using the exact same
+// chat_messages.html template that the web UI uses.
+func RenderMessageHTML(d *data.Data, gm game.GameMessage, viewerID int, viewerHasTriage bool, now time.Time) (string, error) {
+	chatMsgTmplOnce.Do(func() {
+		chatMsgTmpl, chatMsgTmplErr = template.New("chat_messages.html").ParseFS(templateFS, "templates/chat_messages.html")
+	})
+	if chatMsgTmplErr != nil {
+		return "", chatMsgTmplErr
+	}
+	mv := buildChatMessageView(d, gm, viewerID, viewerHasTriage, now)
+	var buf bytes.Buffer
+	err := chatMsgTmpl.ExecuteTemplate(&buf, "chat_list", struct {
+		ChatOrigin string
+		Messages   []chatMessageView
+	}{
+		ChatOrigin: "history",
+		Messages:   []chatMessageView{mv},
+	})
+	if err != nil {
+		return "", err
+	}
+	return buf.String(), nil
 }

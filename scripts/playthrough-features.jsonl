@@ -1,0 +1,162 @@
+# Sjantolin full feature-coverage playthrough using dev cheats on the 6,180-tile map.
+# Exercises high-tier mechanics, seasonal farming, shrines, stockpiles, quarrying,
+# digging, filling, interior kick_out, self-revive rules, announcements, and dev cheats.
+#
+#   go run ./cmd/sjantolin -env agent play -db :memory: scripts/dev-map.jsonl scripts/playthrough-features.jsonl
+
+{"do":"clock","now":"2013-01-06T12:00:00Z","comment":"Start in Spring"}
+{"do":"seed","seed":20260401}
+
+{"do":"signup","name":"Alice","password":"secret12"}
+{"do":"signup","name":"Bram","password":"secret12"}
+{"do":"signup","name":"Charlie","password":"secret12"}
+
+# --- 1. Skills (buy & sell), quarrying, digging, filling ---
+{"do":"dev","task":"give_xp","as":"Alice","category":"crafter","amount":1200}
+{"do":"dev","task":"give_xp","as":"Alice","category":"wanderer","amount":1200}
+{"do":"dev","task":"give_xp","as":"Alice","category":"herbalist","amount":1200}
+{"do":"dev","task":"give_xp","as":"Alice","category":"warrior","amount":1200}
+
+{"do":"skill","as":"Alice","buy":"hafting"}
+{"do":"skill","as":"Alice","buy":"construction"}
+{"do":"skill","as":"Alice","buy":"trailblazing"}
+{"do":"skill","as":"Alice","buy":"settling"}
+{"do":"skill","as":"Alice","buy":"lumberjack"}
+{"do":"skill","as":"Alice","buy":"foraging"}
+{"do":"skill","as":"Alice","buy":"quarrying"}
+{"do":"skill","as":"Alice","buy":"agriculture"}
+{"do":"skill","as":"Alice","buy":"herb_lore"}
+{"do":"skill","as":"Alice","buy":"axe_1"}
+{"do":"assert_player","as":"Alice","level":11,"has_skill":"axe_1"}
+{"do":"skill","as":"Alice","sell":"axe_1","expect":"unlearned"}
+{"do":"assert_player","as":"Alice","level":10,"lacks_skill":"axe_1"}
+{"do":"skill","as":"Alice","buy":"axe_1"}
+
+# Craft axe_hand and axe_stone
+{"do":"dev","task":"give_item","as":"Alice","item":"stone","count":10}
+{"do":"dev","task":"give_item","as":"Alice","item":"flint","count":2}
+{"do":"dev","task":"give_item","as":"Alice","item":"stick","count":10}
+{"do":"act","as":"Alice","action":"craft","recipe":"axe_hand"}
+{"do":"act","as":"Alice","action":"craft","recipe":"axe_stone"}
+{"do":"assert_player","as":"Alice","has_item":"axe_stone","item_min":1}
+
+# Quarry at Northern Crags cliff_bottom (-54, -6)
+{"do":"dev","task":"teleport","as":"Alice","x":-54,"y":-6}
+{"do":"dev","task":"give_item","as":"Alice","item":"pick_bone","count":1}
+{"do":"assert_view","as":"Alice","has_action":"quarry"}
+{"do":"act","as":"Alice","action":"quarry"}
+
+# Dig floodplain on expanded Latis Plains (-6, 58)
+{"do":"dev","task":"teleport","as":"Alice","x":-6,"y":58}
+{"do":"dev","task":"give_item","as":"Alice","item":"spade","count":1}
+{"do":"assert_view","as":"Alice","has_action":"dig"}
+{"do":"act","as":"Alice","action":"dig"}
+
+# Fill water pot at expanded Feral Hills stream (14, 14)
+{"do":"dev","task":"teleport","as":"Alice","x":14,"y":14}
+{"do":"dev","task":"give_item","as":"Alice","item":"pot","count":1}
+{"do":"assert_view","as":"Alice","has_action":"fill"}
+{"do":"act","as":"Alice","action":"fill"}
+{"do":"assert_player","as":"Alice","has_item":"pot_water","item_min":1}
+
+# --- 2. Stockpile storage, inscription, building combat, and repair ---
+{"do":"dev","task":"teleport","as":"Alice","x":-2,"y":36}
+{"do":"dev","task":"replenish_ap","as":"Alice"}
+{"do":"dev","task":"give_item","as":"Alice","item":"stone","count":10}
+{"do":"act","as":"Alice","action":"build","building":"stockpile"}
+{"do":"assert_tile","x":-2,"y":36,"building":"stockpile"}
+{"do":"dev","task":"give_item","as":"Alice","item":"axe_hand","count":1}
+{"do":"act","as":"Alice","action":"write","message":"Plains Depot"}
+{"do":"assert_tile","x":-2,"y":36,"writing":"Plains Depot"}
+{"do":"act","as":"Alice","action":"give_building","item":"stone","count":2}
+{"do":"assert_tile","x":-2,"y":36,"has_item":"stone","item_count":2}
+{"do":"act","as":"Alice","action":"take_building","item":"stone","count":1}
+{"do":"assert_tile","x":-2,"y":36,"has_item":"stone","item_count":1}
+{"do":"act","as":"Alice","action":"attack_building","item":"axe_stone","times":2}
+{"do":"assert_tile","x":-2,"y":36,"building":"stockpile","hp_max":24}
+{"do":"dev","task":"give_item","as":"Alice","item":"stone","count":4}
+{"do":"act","as":"Alice","action":"repair"}
+{"do":"assert_tile","x":-2,"y":36,"building":"stockpile","hp_min":25}
+
+# --- 3. Seasonal farming lifecycle (Spring -> Autumn) on expanded Latis Plains ---
+{"do":"wait","until":"Spring"}
+{"do":"dev","task":"teleport","as":"Alice","x":-4,"y":36}
+{"do":"dev","task":"replenish_ap","as":"Alice"}
+{"do":"dev","task":"give_item","as":"Alice","item":"hoe","count":1}
+{"do":"dev","task":"give_item","as":"Alice","item":"wheat","count":12}
+{"do":"dev","task":"give_item","as":"Alice","item":"sickle_stone","count":1}
+{"do":"act","as":"Alice","action":"build","building":"field"}
+{"do":"assert_tile","x":-4,"y":36,"building":"field"}
+{"do":"act","as":"Alice","action":"field_sow","item":"wheat"}
+{"do":"act","as":"Alice","action":"field_water","item":"pot_water"}
+{"do":"wait","for":"24h"}
+{"do":"tick","group":"day"}
+{"do":"wait","until":"Autumn"}
+{"do":"tick","group":"day"}
+{"do":"dev","task":"replenish_ap","as":"Alice"}
+{"do":"act","as":"Alice","action":"field_harvest","item":"sickle_stone"}
+{"do":"assert_player","as":"Alice","has_item":"wheat","item_min":5}
+
+# --- 4. Settlement + Hunter's Shrine sacrifice + favor ranking ---
+{"do":"dev","task":"teleport","as":"Alice","x":-4,"y":44}
+{"do":"dev","task":"construct","as":"Alice","building":"hut"}
+{"do":"dev","task":"teleport","as":"Alice","x":-3,"y":44}
+{"do":"dev","task":"construct","as":"Alice","building":"hut"}
+{"do":"dev","task":"teleport","as":"Alice","x":-2,"y":44}
+{"do":"dev","task":"construct","as":"Alice","building":"hut"}
+{"do":"dev","task":"teleport","as":"Alice","x":-3,"y":45}
+{"do":"dev","task":"replenish_ap","as":"Alice"}
+{"do":"dev","task":"give_item","as":"Alice","item":"log","count":1}
+{"do":"settle","as":"Alice","name":"Sunreach"}
+{"do":"assert_settlement","settlement":"Sunreach","leader":"Alice","destroyed":false}
+
+{"do":"dev","task":"teleport","as":"Alice","x":-3,"y":46}
+{"do":"dev","task":"construct","as":"Alice","building":"shrine_hunter"}
+{"do":"act","as":"Alice","action":"move","dir":"enter"}
+{"do":"dev","task":"give_item","as":"Alice","item":"ivory_tusk","count":1}
+{"do":"dev","task":"replenish_ap","as":"Alice"}
+{"do":"act","as":"Alice","action":"sacrifice","item":"ivory_tusk","expect":"favor"}
+{"do":"assert_settlement","settlement":"Sunreach","favor_min":1}
+{"do":"assert_ranking","metric":"favor","top":"Sunreach","min_rows":1}
+{"do":"act","as":"Alice","action":"move","dir":"exit"}
+
+# --- 5. Interior kick_out, healing items, ocarina, self-revive rules, dev announce/spawn/destroy/remove ---
+{"do":"dev","task":"teleport","as":"Alice","x":-4,"y":44}
+{"do":"dev","task":"teleport","as":"Bram","x":-4,"y":44}
+{"do":"act","as":"Alice","action":"move","dir":"enter"}
+{"do":"act","as":"Bram","action":"move","dir":"enter"}
+{"do":"dev","task":"daze","as":"Bram"}
+{"do":"act","as":"Alice","action":"kick_out","target":{"user":"Bram"}}
+{"do":"assert_player","as":"Bram","z":0}
+{"do":"act","as":"Alice","action":"move","dir":"exit"}
+{"do":"dev","task":"replenish_hp","as":"Bram"}
+{"do":"dev","task":"give_item","as":"Bram","item":"honeycomb","count":1}
+{"do":"act","as":"Bram","action":"use_self","item":"honeycomb"}
+{"do":"act","as":"Bram","action":"use_self","item":"ocarina"}
+
+# Non-member cannot self-revive in foreign settlement, but can in unincorporated land.
+{"do":"dev","task":"teleport","as":"Charlie","x":-3,"y":45}
+{"do":"dev","task":"daze","as":"Charlie"}
+{"do":"wait","for":"25h"}
+{"do":"dev","task":"replenish_ap","as":"Charlie"}
+{"do":"act","as":"Charlie","action":"revive_self","expect_error":"Invalid Action"}
+{"do":"dev","task":"teleport","as":"Charlie","x":8,"y":45}
+{"do":"act","as":"Charlie","action":"revive_self"}
+{"do":"assert_player","as":"Charlie","hp_min":1}
+
+# Dev spawn_creature with alias, dev announce, dev destroy_building, dev remove_player.
+{"do":"dev","task":"teleport","as":"Alice","x":8,"y":45}
+{"do":"dev","task":"give_item","as":"Alice","item":"test_weapon","count":1}
+{"do":"dev","task":"spawn_creature","as":"Alice","creature":"squirrel","alias":"sq1"}
+{"do":"act","as":"Alice","action":"attack_player","target":{"alias":"sq1"},"item":"test_weapon"}
+{"do":"assert_message","as":"Alice","type":"attack","contains":"squirrel"}
+
+{"do":"dev","task":"announce","text":"Server maintenance complete."}
+{"do":"assert_message","as":"Bram","type":"announcement","contains":"Server maintenance complete."}
+
+{"do":"dev","task":"teleport","as":"Alice","x":-2,"y":36}
+{"do":"dev","task":"destroy_building","as":"Alice"}
+{"do":"assert_tile","x":-2,"y":36,"building":"none"}
+
+{"do":"dev","task":"remove_player","as":"Charlie"}
+{"do":"look","as":"Charlie","expect_error":"not found"}

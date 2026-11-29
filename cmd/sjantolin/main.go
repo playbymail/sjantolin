@@ -7,8 +7,8 @@
 //	sjantolin -env <environment> initdb [-db path]
 //	sjantolin -env <environment> bootstrap [-db path] [-map name-or-file] [-admin name] [-email addr] [-password pw]
 //	sjantolin -env <environment> tick [-db path] <ap|hourly|day>
-//	sjantolin -env <environment> admin [-db path] <set-dev|unset-dev|change-password|grant-badge|ban|unban> ...
-//	sjantolin -env <environment> play [-db path] [-seed N] [-now RFC3339] [-verbose] <script.jsonl>
+//	sjantolin -env <environment> admin [-db path] <set-dev|unset-dev|change-password|grant-badge|grant-ap|ban|unban> ...
+//	sjantolin -env <environment> play [-db path] [-seed n] [-now RFC3339] [-keep-going] [-no-cheats] [script ...]
 //	sjantolin version
 package main
 
@@ -40,6 +40,9 @@ const (
 	ErrUnknownCommand = cerrs.Error("unknown command")
 )
 
+// stdin is where play reads a script from when given no file or "-". Tests replace it.
+var stdin io.Reader = os.Stdin
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
@@ -65,8 +68,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stderr, "  initdb     create the database tables")
 		fmt.Fprintln(stderr, "  bootstrap  load the world map and create the initial developer account")
 		fmt.Fprintln(stderr, "  tick       run one tick group (ap, hourly, or day)")
-		fmt.Fprintln(stderr, "  admin      manage player accounts (set-dev, unset-dev, change-password, grant-badge, ban, unban)")
-		fmt.Fprintln(stderr, "  play       run a scripted playthrough (.jsonl)")
+		fmt.Fprintln(stderr, "  admin      manage player accounts (set-dev, unset-dev, change-password, grant-badge, grant-ap, ban, unban)")
+		fmt.Fprintln(stderr, "  play       run a script of game commands, printing JSON")
 		fmt.Fprintln(stderr, "  version    print the version")
 		fmt.Fprintln(stderr, "\nflags:")
 		global.PrintDefaults()
@@ -117,7 +120,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		if err := dotenv.Load(*env); err != nil {
 			return fmt.Errorf("-env %q: %w", *env, err)
 		}
-		return runPlay(ctx, rest, stdout, stderr)
+		return play(ctx, rest, stdin, stdout, stderr)
 	default:
 		return fmt.Errorf("%q: %w", command, ErrUnknownCommand)
 	}
@@ -320,6 +323,7 @@ func runAdmin(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		fmt.Fprintln(stderr, "  unset-dev <player>               revoke developer access")
 		fmt.Fprintln(stderr, "  change-password <player> <pw>    replace a player's password")
 		fmt.Fprintln(stderr, "  grant-badge <player> <badge_id>  grant a badge to a player")
+		fmt.Fprintln(stderr, "  grant-ap <player...>             restore full AP (100) to one or more players")
 		fmt.Fprintln(stderr, "  ban <player>                     ban a player")
 		fmt.Fprintln(stderr, "  unban <player>                   unban a player")
 		fmt.Fprintln(stderr, "\nflags:")
@@ -330,7 +334,7 @@ func runAdmin(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		return err
 	}
 	if fs.NArg() < 1 {
-		return fmt.Errorf("admin: expected a subcommand (set-dev, unset-dev, change-password, grant-badge, ban, unban)")
+		return fmt.Errorf("admin: expected a subcommand (set-dev, unset-dev, change-password, grant-badge, grant-ap, ban, unban)")
 	}
 	sub := fs.Arg(0)
 	subArgs := fs.Args()[1:]
@@ -339,6 +343,10 @@ func runAdmin(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	case "set-dev", "unset-dev", "ban", "unban":
 		if len(subArgs) != 1 {
 			return fmt.Errorf("admin %s: expected 1 argument (<player>)", sub)
+		}
+	case "grant-ap":
+		if len(subArgs) < 1 {
+			return fmt.Errorf("admin grant-ap: expected at least 1 argument (<player...>)")
 		}
 	case "change-password":
 		if len(subArgs) != 2 {
@@ -365,7 +373,7 @@ func runAdmin(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 		return err
 	}
 
-	var msg string
+	var msgs []string
 	err = st.Update(ctx, func(tx *store.Tx) error {
 		switch sub {
 		case "set-dev":
@@ -373,115 +381,57 @@ func runAdmin(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 			if err != nil {
 				return err
 			}
-			msg = fmt.Sprintf("granted developer status to %s (%s)", c.Name, c.Slug)
+			msgs = append(msgs, fmt.Sprintf("granted developer status to %s (%s)", c.Name, c.Slug))
 		case "unset-dev":
 			c, err := game.AdminSetDeveloper(tx, subArgs[0], false)
 			if err != nil {
 				return err
 			}
-			msg = fmt.Sprintf("revoked developer status from %s (%s)", c.Name, c.Slug)
+			msgs = append(msgs, fmt.Sprintf("revoked developer status from %s (%s)", c.Name, c.Slug))
 		case "change-password":
 			c, err := game.AdminChangePassword(tx, subArgs[0], subArgs[1], 0)
 			if err != nil {
 				return err
 			}
-			msg = fmt.Sprintf("changed password for %s (%s)", c.Name, c.Slug)
+			msgs = append(msgs, fmt.Sprintf("changed password for %s (%s)", c.Name, c.Slug))
 		case "grant-badge":
 			c, err := game.AdminGrantBadge(tx, d, time.Now().UTC(), subArgs[0], subArgs[1])
 			if err != nil {
 				return err
 			}
-			msg = fmt.Sprintf("granted badge %q to %s (%s)", subArgs[1], c.Name, c.Slug)
+			msgs = append(msgs, fmt.Sprintf("granted badge %q to %s (%s)", subArgs[1], c.Name, c.Slug))
+		case "grant-ap":
+			for _, target := range subArgs {
+				c, err := game.AdminGrantAP(tx, target)
+				if err != nil {
+					return err
+				}
+				msgs = append(msgs, fmt.Sprintf("granted full AP (%.0f) to %s (%s)", c.AP(), c.Name, c.Slug))
+			}
 		case "ban":
 			c, err := game.AdminSetBanned(tx, subArgs[0], true)
 			if err != nil {
 				return err
 			}
-			msg = fmt.Sprintf("banned %s (%s)", c.Name, c.Slug)
+			msgs = append(msgs, fmt.Sprintf("banned %s (%s)", c.Name, c.Slug))
 		case "unban":
 			c, err := game.AdminSetBanned(tx, subArgs[0], false)
 			if err != nil {
 				return err
 			}
-			msg = fmt.Sprintf("unbanned %s (%s)", c.Name, c.Slug)
+			msgs = append(msgs, fmt.Sprintf("unbanned %s (%s)", c.Name, c.Slug))
 		}
 		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("admin %s: %w", sub, err)
 	}
-	_, err = fmt.Fprintln(stdout, msg)
-	return err
-}
-
-// runPlay executes a scripted JSONL playthrough against an in-memory or file-backed SQLite database.
-func runPlay(ctx context.Context, args []string, stdout, stderr io.Writer) error {
-	var db, nowStr string
-	var seed uint64
-	var verbose bool
-
-	fs := flag.NewFlagSet("sjantolin play", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() {
-		fmt.Fprintln(stderr, "usage: sjantolin -env <environment> play [-db path] [-seed N] [-now RFC3339] [-verbose] <script.jsonl>")
-		fmt.Fprintln(stderr, "\nflags:")
-		fs.PrintDefaults()
-	}
-	fs.StringVar(&db, "db", store.Memory, "database file, or "+store.Memory+" for an in-memory database")
-	fs.Uint64Var(&seed, "seed", 1, "initial deterministic PRNG seed")
-	fs.StringVar(&nowStr, "now", "", "initial simulated UTC timestamp in RFC3339 format")
-	fs.BoolVar(&verbose, "verbose", false, "print each executed step")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	if fs.NArg() != 1 {
-		return fmt.Errorf("play: expected one script path (.jsonl or - for stdin)")
-	}
-
-	var startNow time.Time
-	if nowStr != "" {
-		var err error
-		startNow, err = time.Parse(time.RFC3339, nowStr)
-		if err != nil {
-			return fmt.Errorf("play: invalid -now %q: %w", nowStr, err)
+	for _, msg := range msgs {
+		if _, err := fmt.Fprintln(stdout, msg); err != nil {
+			return err
 		}
 	}
-
-	scriptPath := fs.Arg(0)
-	var r io.Reader
-	if scriptPath == "-" {
-		r = os.Stdin
-	} else {
-		f, err := os.Open(scriptPath)
-		if err != nil {
-			return fmt.Errorf("play: %w", err)
-		}
-		defer f.Close()
-		r = f
-	}
-
-	d, err := data.Load()
-	if err != nil {
-		return err
-	}
-	st, err := store.Open(db)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = st.Close() }()
-
-	res, err := game.RunPlayScript(ctx, st, d, r, game.PlayOptions{
-		Seed:    seed,
-		Now:     startNow,
-		Verbose: verbose,
-		Output:  stdout,
-	})
-	if err != nil {
-		return fmt.Errorf("play %s: %w", scriptPath, err)
-	}
-	_, err = fmt.Fprintf(stdout, "play %s: ok (%d steps, %d assertions, final=%s)\n",
-		scriptPath, res.StepsExecuted, res.Assertions, res.FinalTime.Format(time.RFC3339))
-	return err
+	return nil
 }
 
 // serve starts the HTTP server and tick scheduler, stopping both cleanly when ctx is cancelled.
