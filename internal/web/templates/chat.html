@@ -1,0 +1,80 @@
+{{define "content"}}
+  <div class="container">
+    <br>
+    {{template "chat_nav" .}}
+  </div>
+
+  <div class="chat chat-history">
+    {{- if eq .Page 1}}
+    <div class="jumbotron">
+      <div class="container">
+        <div class="row">
+          <div class="col-xs-12">
+            <div class="chat-entry text-center">
+              <form method="POST" action="/game/chat">
+                <span class="form">
+                  <input type="hidden" name="origin" value="{{.ChatOrigin}}">
+                  <div class="form-group">
+                    <input class="form-control" type="text" name="text" maxlength="255" placeholder="Communicate with your fellow players." autofocus>
+                    <button class="btn btn-link" type="submit">
+                      <span class="glyphicon glyphicon-share-alt"></span>
+                      <span class="sr-only">Send</span>
+                    </button>
+                  </div>
+                </span>
+                <div class="legend">
+                  <label>Tip:</label>
+                  <kbd>{{.ChatTip}}</kbd>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {{- end}}
+
+    {{- if .ErrorMessage}}
+    <div class="container">
+      <div class="row">
+        <div class="col-xs-12">
+          <div class="alert alert-danger">{{.ErrorMessage}}</div>
+        </div>
+      </div>
+    </div>
+    {{- end}}
+
+    <div class="container">
+      <div class="row">
+        <div class="col-xs-12">
+          {{template "chat_list" .}}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    {{template "chat_nav" .}}
+  </div>
+{{end}}
+
+{{define "chat_nav"}}
+<div class="row chat-nav">
+  <div class="col-xs-6">
+    {{- if eq .Page 2}}
+    <a class="btn btn-default" href="/game/chat">&larr; Newer</a>
+    {{- else if gt .Page 1}}
+    <a class="btn btn-default" href="/game/chat?page={{.PrevPage}}">&larr; Newer</a>
+    {{- else}}
+    <a class="disabled btn btn-default" disabled="disabled">&larr; Newer</a>
+    {{- end}}
+  </div>
+  <div class="col-xs-6 text-right">
+    {{- if .HasMore}}
+    <a class="btn btn-default" href="/game/chat?page={{.NextPage}}">Older &rarr;</a>
+    {{- else}}
+    <a class="disabled btn btn-default" disabled="disabled">Older &rarr;</a>
+    {{- end}}
+  </div>
+</div>
+{{end}}

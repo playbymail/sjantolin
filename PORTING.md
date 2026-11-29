@@ -226,7 +226,7 @@ Each phase ends with passing `go vet ./...` and `go test ./...`, a version bump 
 4. **Read-only game view.** *(Done.)*
    `/game` rendering (5x5 map grid, terrain/building resolution, top/bottom stats, flavor, encumbrance, hunger debuff, recovery calculation, available action menus, chat/event feed with all 75 message templates).
    *Done when:* a logged-in player sees the complete game screen for their exterior/interior tile.
-5. **Actions, movement, chat, and skills.**
+5. **Actions, movement, chat, and skills.** *(Done.)*
    Ported in dependency-ordered batches with unit + handler tests:
    1. Movement (`enter`, `exit`, 8 directions) and `search`, `drop`, `give_player`, `give_building`, `take_building`
    2. Chat (`/game/chat` GET/POST: say, shout, whisper, emote, ooc, settlement) and `write`
@@ -266,6 +266,10 @@ Fix (bugs, crashes, security):
 - `apps/game/views/game/chat/` had minor template bugs: `kicked_from_settlement.pug` omitted the `msg` argument to `+timestamp()`, `attack_nearby.pug` and `attacked.pug` used literal backticks inside `<a href=...>`, `damage_building_nearby.pug` misspelled `span.target` as `span.taret`, and `announce.pug` interpolated raw `!{msg.text}`. Fixed in `internal/web/templates/chat_messages.html` (announcements render via `goldmark` with raw HTML disabled).
 - `apps/game/views/_layout.pug` embedded the legacy `tag.getdrip.com` tracking script and used a `GET /logout` link. Omitted Drip and replaced logout with a `POST /logout` form in `layout_game.html`.
 - `data/actions/kick_out.coffee` tagged `kick_out` as `category: 'target'` even though `actions-building.pug` renders it on the Building tab. Counted under Building in `internal/game/actions.go` so empty-tab messages stay accurate.
+- `data/actions/attack_player.coffee`, `use_self.coffee`, `use_player.coffee`, `kick_out.coffee`, `settlement_kick.coffee`, and `apps/game/routes/settle.coffee` lacked server-side checks for item ownership, same-tile proximity, or skill prerequisites on forged POSTs. Fixed in `internal/game` so every action validates ownership, tile presence, and prerequisites before mutating state.
+- `queries/tiles_in_circle_around.coffee` computed `y3 = y2 - y2` (always 0) and `queries/distance_to_closest_totem.coffee` added coordinates (`center.x + t.x`) and reversed the distance sort. Fixed in `internal/game/cmd_settlements.go` using true Euclidean distance sorted ascending.
+- `commands/attack.coffee` incremented `deaths` in both `update_character_hp` and `update_target` on PvP kills, and `commands/destroy_building.coffee` passed `sender = null` to `send_message_coords`/`send_message_settlement` (silently dropping notifications). Fixed in `internal/game/cmd_combat.go`.
+- `data/actions/kick_out.coffee` sent event type `kicked_out` (the provisional settlement removal template) instead of `kicked` ("@Sender kicked you out of the Building"). Fixed in `internal/game/actions_exec.go`.
 
 Preserve and document (game rules & balance — audit further in Phases 2–6):
 - `apps/game/routes/game.coffee` uses `MAX_WEIGHT = 50` for the HUD encumbrance tier/bar while `queries/cost_to_enter.coffee` uses `MAX_WEIGHT = 70` for doubling movement AP. Preserved as `game.MaxDisplayWeight` (50) and `game.MaxMoveWeight` (70).

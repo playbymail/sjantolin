@@ -53,6 +53,23 @@ func (tx *Tx) UpsertTile(x, y, z int, terrain, region string) error {
 		x, y, z, terrain, region)
 }
 
+// EnsureTile guarantees a row exists at (x, y, z) using defaultTerrain when
+// inserting, and returns the resulting tile.
+// Coffee: commands/create_tile.coffee
+func (tx *Tx) EnsureTile(x, y, z int, defaultTerrain string) (*Tile, error) {
+	if err := tx.exec(`INSERT OR IGNORE INTO tiles (x, y, z, terrain) VALUES (?, ?, ?, ?)`,
+		x, y, z, defaultTerrain); err != nil {
+		return nil, err
+	}
+	return tx.TileAt(x, y, z)
+}
+
+// SetTileTerrain updates only a tile's terrain column.
+// Coffee: commands/give/terrain.coffee
+func (tx *Tx) SetTileTerrain(x, y, z int, terrain string) error {
+	return tx.exec("UPDATE tiles SET terrain = ? WHERE x = ? AND y = ? AND z = ?", terrain, x, y, z)
+}
+
 // TileAt returns the tile at (x, y, z), or ErrNotFound.
 // Coffee: queries/get_tile_by_coords.coffee
 func (tx *Tx) TileAt(x, y, z int) (*Tile, error) {
@@ -135,6 +152,19 @@ func (tx *Tx) NonDefaultTileAtOffset(defaultTerrain string, offset int) (*Tile, 
 func (tx *Tx) SetTileBuilding(x, y, z int, building string, hp int, hq bool) error {
 	return tx.exec("UPDATE tiles SET building = ?, hp = ?, hq = ? WHERE x = ? AND y = ? AND z = ?",
 		building, hp, boolInt(hq), x, y, z)
+}
+
+// ClearTileBuilding removes a building and its HP, HQ flag, and inscription from a tile.
+// Coffee: commands/remove_building.coffee
+func (tx *Tx) ClearTileBuilding(x, y, z int) error {
+	return tx.exec("UPDATE tiles SET building = '', hp = 0, hq = 0, writing = '' WHERE x = ? AND y = ? AND z = ?",
+		x, y, z)
+}
+
+// DeleteTile deletes a tile row (e.g. an interior z=1 tile when a building is destroyed).
+// Coffee: commands/remove_building.coffee
+func (tx *Tx) DeleteTile(x, y, z int) error {
+	return tx.exec("DELETE FROM tiles WHERE x = ? AND y = ? AND z = ?", x, y, z)
 }
 
 // UpdateTileHP adjusts a tile's HP by delta, clamping to [0, maxHP].

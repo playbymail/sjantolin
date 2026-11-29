@@ -57,8 +57,10 @@ type MessagePayload struct {
 	TargetSlug     string `json:"target_slug,omitempty"`
 	TargetCreature string `json:"target_creature,omitempty"`
 
+	SettlementID   int    `json:"settlement_id,omitempty"`
 	SettlementSlug string `json:"settlement_slug,omitempty"`
 	SettlementName string `json:"settlement_name,omitempty"`
+	Leader         bool   `json:"leader,omitempty"`
 	Slug           string `json:"slug,omitempty"`
 	Name           string `json:"name,omitempty"`
 
@@ -125,4 +127,13 @@ func DecodeMessagePayload(raw string) (MessagePayload, error) {
 		return p, err
 	}
 	return p, nil
+}
+
+// EncodeMessagePayload serializes p to JSON for chat_messages.payload_json.
+func EncodeMessagePayload(p MessagePayload) (string, error) {
+	b, err := json.Marshal(p)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
 }

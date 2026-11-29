@@ -281,6 +281,15 @@ func (tx *Tx) AllPlayers() ([]*Character, error) {
 	return tx.manyCharacters("SELECT " + characterColumns + " FROM characters WHERE is_creature = 0 ORDER BY id")
 }
 
+// ActivePlayers returns all non-creature players who acted after since, newest first.
+// Coffee: queries/all_active_players.coffee
+func (tx *Tx) ActivePlayers(since time.Time) ([]*Character, error) {
+	return tx.manyCharacters(
+		"SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND last_action > ? ORDER BY last_action DESC, id DESC",
+		unix(since),
+	)
+}
+
 // AllCreatures returns all wildlife creature rows ordered by ID.
 func (tx *Tx) AllCreatures() ([]*Character, error) {
 	return tx.manyCharacters("SELECT " + characterColumns + " FROM characters WHERE is_creature = 1 ORDER BY id")
@@ -290,6 +299,18 @@ func (tx *Tx) AllCreatures() ([]*Character, error) {
 // Coffee: commands/teleport.coffee
 func (tx *Tx) UpdateCharacterPos(id, x, y, z int) error {
 	return tx.exec("UPDATE characters SET x = ?, y = ?, z = ? WHERE id = ?", x, y, z, id)
+}
+
+// UpdateCharacterPosAndRecovery moves a character to (x, y, z) and updates recovery_milli.
+// Coffee: commands/teleport.coffee
+func (tx *Tx) UpdateCharacterPosAndRecovery(id, x, y, z, recoveryMilli int) error {
+	return tx.exec("UPDATE characters SET x = ?, y = ?, z = ?, recovery_milli = ? WHERE id = ?",
+		x, y, z, recoveryMilli, id)
+}
+
+// UpdateCharacterRecovery sets a character's recovery_milli.
+func (tx *Tx) UpdateCharacterRecovery(id, recoveryMilli int) error {
+	return tx.exec("UPDATE characters SET recovery_milli = ? WHERE id = ?", recoveryMilli, id)
 }
 
 // ChangeAP adjusts a character's AP by deltaMilli, clamping to [minMilli, maxMilli],
@@ -338,6 +359,49 @@ func (tx *Tx) ClearCharacterRevivable(id int) error {
 	return tx.exec("UPDATE characters SET revivable_hp = NULL WHERE id = ?", id)
 }
 
+// UpdateCharacterHP updates hp, recording last_death and incrementing deaths
+// when transitioning from >0 to <=0, or clearing revivable_hp when >0.
+// Coffee: commands/update_character_hp.coffee
+func (tx *Tx) UpdateCharacterHP(id, oldHP, newHP int, now time.Time) error {
+	if newHP < 0 {
+		newHP = 0
+	}
+	if oldHP > 0 && newHP <= 0 {
+		return tx.exec("UPDATE characters SET hp = ?, last_death = ?, deaths = deaths + 1 WHERE id = ?",
+			newHP, unix(now), id)
+	}
+	if newHP > 0 {
+		return tx.exec("UPDATE characters SET hp = ?, revivable_hp = NULL WHERE id = ?", newHP, id)
+	}
+	return tx.exec("UPDATE characters SET hp = ? WHERE id = ?", newHP, id)
+}
+
+// ReviveCharacter restores a dazed character to hp, updates last_revived, and clears revivable_hp.
+// Coffee: data/actions/revive_self.coffee
+func (tx *Tx) ReviveCharacter(id, hp int, now time.Time) error {
+	return tx.exec("UPDATE characters SET hp = ?, last_revived = ?, revivable_hp = NULL WHERE id = ?",
+		hp, unix(now), id)
+}
+
+// AddCharacterKillsAndFrags increments kills and frags (frags may be negative).
+// Coffee: commands/attack.coffee
+func (tx *Tx) AddCharacterKillsAndFrags(id, killsDelta, fragsDelta int) error {
+	return tx.exec("UPDATE characters SET kills = kills + ?, frags = frags + ? WHERE id = ?",
+		killsDelta, fragsDelta, id)
+}
+
+// IncrementCharacterRevives increments a healer's revives counter by 1.
+// Coffee: commands/use/revive.coffee
+func (tx *Tx) IncrementCharacterRevives(id int) error {
+	return tx.exec("UPDATE characters SET revives = revives + 1 WHERE id = ?", id)
+}
+
+// UpdateCharacterFood updates hp_max and hunger after eating food.
+// Coffee: commands/use/food.coffee
+func (tx *Tx) UpdateCharacterFood(id, hpMax, hunger int) error {
+	return tx.exec("UPDATE characters SET hp_max = ?, hunger = ? WHERE id = ?", hpMax, hunger, id)
+}
+
 // SetCharacterPassword updates a player's bcrypt password hash.
 // Coffee: commands/change_password.coffee
 func (tx *Tx) SetCharacterPassword(id int, hash string) error {
@@ -367,6 +431,28 @@ func (tx *Tx) GiveXP(id int, category string, delta int) error {
 		return fmt.Errorf("%q: %w", category, ErrBadXPType)
 	}
 	return tx.exec("UPDATE characters SET "+col+" = "+col+" + ? WHERE id = ?", delta, id)
+}
+
+// ApplySkillChange updates overall level, tree level, and tree XP when buying or selling a skill.
+// Coffee: commands/buy_skill.coffee, commands/sell_skill.coffee
+func (tx *Tx) ApplySkillChange(id int, treeID string, levelDelta, xpDelta int) error {
+	var levelCol, xpCol string
+	switch treeID {
+	case "crafter":
+		levelCol, xpCol = "level_crafter", "xp_crafter"
+	case "warrior":
+		levelCol, xpCol = "level_warrior", "xp_warrior"
+	case "herbalist":
+		levelCol, xpCol = "level_herbalist", "xp_herbalist"
+	case "wanderer":
+		levelCol, xpCol = "level_wanderer", "xp_wanderer"
+	default:
+		return fmt.Errorf("%q: %w", treeID, ErrBadXPType)
+	}
+	return tx.exec(
+		"UPDATE characters SET level = level + ?, "+levelCol+" = "+levelCol+" + ?, "+xpCol+" = "+xpCol+" + ? WHERE id = ?",
+		levelDelta, levelDelta, xpDelta, id,
+	)
 }
 
 // AddSkill grants skillID to characterID (idempotent).

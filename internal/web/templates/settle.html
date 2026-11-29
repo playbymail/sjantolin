@@ -1,0 +1,50 @@
+{{define "content"}}
+  <div class="jumbotron settle">
+    <div class="container">
+      <div class="row">
+        <div class="col-xs-12">
+          <h1>Found a Settlement</h1>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="row">
+      <div class="col-xs-12 text-center">
+        <div class="settle-message">
+          {{- if .ErrorMessage}}
+          <p class="alert alert-danger">{{.ErrorMessage}}</p>
+          {{- end}}
+
+          {{- if eq .TotemCount 1}}
+          <p class="alert alert-danger">There is already a settlement near here; there must be no other totem poles within a radius of {{.SettlementRadius}} tiles to build a new totem. The settlement is {{.NearestTotemDist}} tiles away.</p>
+          {{- else if gt .TotemCount 1}}
+          <p class="alert alert-danger">There are already {{.TotemCount}} settlements near here; there must be no other totem poles within a radius of {{.SettlementRadius}} tiles to build a new totem. The nearest settlement is {{.NearestTotemDist}} tiles away.</p>
+          {{- end}}
+
+          {{- if eq .HutCount 0}}
+          <p class="alert alert-danger">There are no huts near here; there must be at least {{.MinimumHuts}} huts within a radius of {{.HutRadius}} tiles.</p>
+          {{- else if lt .HutCount .MinimumHuts}}
+          <p class="alert alert-danger">There are only {{.HutCount}} huts near here; there must be at least {{.MinimumHuts}} huts within a radius of {{.HutRadius}} tiles.</p>
+          {{- end}}
+
+          {{- if .CanSettle}}
+          <p>This looks like a fine spot to build a settlement. Please choose a name for your new community.</p>
+          <form method="POST" action="/game/settle">
+            <div class="form-group">
+              <label for="name">Settlement Name</label>
+              <input class="form-control" id="name" type="text" name="name" maxlength="32">
+            </div>
+            <div class="buttons">
+              <input class="btn btn-default" type="submit" value="Settle!" style="font-size: 110%">
+            </div>
+          </form>
+          {{- else}}
+          <div><img src="/images/p_huts_small.jpg" alt="three stone age huts"></div>
+          {{- end}}
+        </div>
+      </div>
+    </div>
+  </div>
+{{end}}

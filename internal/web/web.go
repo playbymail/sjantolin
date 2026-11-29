@@ -45,20 +45,30 @@ type Config struct {
 	// sliding-window rate limits (10/15m for login, 5/15m for register).
 	LoginRateLimit    RateLimitConfig
 	RegisterRateLimit RateLimitConfig
+
+	// MoveCooldown, ActionCooldown, and AttackBuildingCooldown override the
+	// per-character minimum gaps between move (1000ms), action (1500ms), and
+	// attack_building (60s) requests. Zero uses defaults; negative disables.
+	MoveCooldown           time.Duration
+	ActionCooldown         time.Duration
+	AttackBuildingCooldown time.Duration
 }
 
 type server struct {
-	store           *store.Store
-	data            *data.Data
-	clock           func() time.Time
-	rng             *game.Rand
-	trustProxy      bool
-	bcryptCost      int
-	templates       *templateSet
-	releaseNotes    []renderedReleaseNote
-	sotgHTML        template.HTML
-	loginLimiter    *rateLimiter
-	registerLimiter *rateLimiter
+	store                  *store.Store
+	data                   *data.Data
+	clock                  func() time.Time
+	rng                    *game.Rand
+	trustProxy             bool
+	bcryptCost             int
+	templates              *templateSet
+	releaseNotes           []renderedReleaseNote
+	sotgHTML               template.HTML
+	loginLimiter           *rateLimiter
+	registerLimiter        *rateLimiter
+	moveCooldown           *cooldownTracker
+	actionCooldown         *cooldownTracker
+	attackBuildingCooldown *cooldownTracker
 }
 
 func loadRawReleaseNotes() ([]data.ReleaseNote, error) {
@@ -105,18 +115,34 @@ func NewHandler(cfg Config) (http.Handler, error) {
 		return nil, fmt.Errorf("render sotg: %w", err)
 	}
 
+	moveGap := cfg.MoveCooldown
+	if moveGap == 0 {
+		moveGap = 1000 * time.Millisecond
+	}
+	actionGap := cfg.ActionCooldown
+	if actionGap == 0 {
+		actionGap = 1500 * time.Millisecond
+	}
+	attackBuildingGap := cfg.AttackBuildingCooldown
+	if attackBuildingGap == 0 {
+		attackBuildingGap = 60 * time.Second
+	}
+
 	srv := &server{
-		store:           cfg.Store,
-		data:            d,
-		clock:           clock,
-		rng:             rng,
-		trustProxy:      cfg.TrustProxy,
-		bcryptCost:      cfg.BcryptCost,
-		templates:       templates,
-		releaseNotes:    releaseNotes,
-		sotgHTML:        sotgHTML,
-		loginLimiter:    newRateLimiter(defaultRateLimit(cfg.LoginRateLimit, 10, 15*time.Minute), clock),
-		registerLimiter: newRateLimiter(defaultRateLimit(cfg.RegisterRateLimit, 5, 15*time.Minute), clock),
+		store:                  cfg.Store,
+		data:                   d,
+		clock:                  clock,
+		rng:                    rng,
+		trustProxy:             cfg.TrustProxy,
+		bcryptCost:             cfg.BcryptCost,
+		templates:              templates,
+		releaseNotes:           releaseNotes,
+		sotgHTML:               sotgHTML,
+		loginLimiter:           newRateLimiter(defaultRateLimit(cfg.LoginRateLimit, 10, 15*time.Minute), clock),
+		registerLimiter:        newRateLimiter(defaultRateLimit(cfg.RegisterRateLimit, 5, 15*time.Minute), clock),
+		moveCooldown:           newCooldownTracker(moveGap, clock),
+		actionCooldown:         newCooldownTracker(actionGap, clock),
+		attackBuildingCooldown: newCooldownTracker(attackBuildingGap, clock),
 	}
 
 	files, err := fs.Sub(static, "static")
@@ -140,9 +166,20 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	mux.HandleFunc("POST /logout", srv.handleLogout)
 	mux.HandleFunc("POST /register", srv.handleRegister)
 
-	// Game screen (apps/game/routes/game.coffee).
+	// Game screen and actions (apps/game/routes/).
 	mux.HandleFunc("GET /game", srv.handleGame)
 	mux.HandleFunc("GET /game/", srv.handleGame)
+	mux.HandleFunc("POST /game/move/enter", srv.handleMoveEnter)
+	mux.HandleFunc("POST /game/move/exit", srv.handleMoveExit)
+	mux.HandleFunc("POST /game/move/{direction}", srv.handleMoveDirection)
+	mux.HandleFunc("POST /game/actions/{action_key}", srv.handleAction)
+	mux.HandleFunc("GET /game/chat", srv.handleChatGet)
+	mux.HandleFunc("POST /game/chat", srv.handleChatPost)
+	mux.HandleFunc("GET /game/settle", srv.handleSettleGet)
+	mux.HandleFunc("POST /game/settle", srv.handleSettlePost)
+	mux.HandleFunc("GET /game/skills", srv.handleSkillsGet)
+	mux.HandleFunc("POST /game/skills/buy/{skill_id}", srv.handleSkillBuy)
+	mux.HandleFunc("POST /game/skills/sell/{skill_id}", srv.handleSkillSell)
 
 	// Website CSS (apps/website/app.coffee).
 	mux.Handle("GET /css/default.css", serveFixedFile(files, "css/default.css"))

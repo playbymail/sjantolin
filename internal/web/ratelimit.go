@@ -89,3 +89,48 @@ func (l *rateLimiter) pruneLocked(cutoff time.Time) {
 		}
 	}
 }
+
+// cooldownTracker enforces a minimum gap between consecutive requests per character ID.
+// Replaces the unbounded last_move / last_action maps in apps/game/routes/{move,actions}.coffee.
+type cooldownTracker struct {
+	mu    sync.Mutex
+	gap   time.Duration
+	clock func() time.Time
+	last  map[int]time.Time
+	calls int
+}
+
+func newCooldownTracker(gap time.Duration, clock func() time.Time) *cooldownTracker {
+	return &cooldownTracker{
+		gap:   gap,
+		clock: clock,
+		last:  make(map[int]time.Time),
+	}
+}
+
+// Allow reports whether charID has waited at least gap since its previous allowed request.
+func (c *cooldownTracker) Allow(charID int) bool {
+	if c == nil || c.gap <= 0 {
+		return true
+	}
+	now := c.clock()
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.calls++
+	if c.calls%256 == 0 {
+		cutoff := now.Add(-c.gap)
+		for k, ts := range c.last {
+			if !ts.After(cutoff) {
+				delete(c.last, k)
+			}
+		}
+	}
+
+	if prev, ok := c.last[charID]; ok && now.Sub(prev) < c.gap {
+		return false
+	}
+	c.last[charID] = now
+	return true
+}

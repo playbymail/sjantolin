@@ -58,6 +58,9 @@ func loadTemplates() (*templateSet, error) {
 
 	gameNames := []string{
 		"game.html",
+		"chat.html",
+		"settle.html",
+		"skills.html",
 	}
 	for _, name := range gameNames {
 		t, err := template.New("layout_game.html").ParseFS(

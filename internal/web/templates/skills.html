@@ -1,0 +1,99 @@
+{{define "content"}}
+  <div class="container skills-page">
+    {{- if .ErrorMessage}}
+    <div class="row">
+      <div class="col-xs-12">
+        <div class="alert alert-danger">{{.ErrorMessage}}</div>
+      </div>
+    </div>
+    {{- end}}
+
+    <div class="row">
+      <div class="col-xs-12">
+        <div class="progress">
+          <div class="progress-bar progress-bar-default" role="progressbar" aria-valuenow="{{.SkillsLearned}}" aria-valuemin="0" aria-valuemax="{{.MaximumSkills}}" style="width: {{.SkillsPct}}%;">
+            <div class="content">
+              <strong>{{.SkillsLearned}} of {{.MaximumSkills}} Skills Learned</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      {{- range .Branches}}
+      <div class="col-sm-3">
+        <h2>{{.Name}}</h2>
+        <h3>Level {{.DisplayLevel}}</h3>
+
+        <div class="progress">
+          <div class="progress-bar progress-bar-default" role="progressbar" aria-valuenow="{{.XP}}" aria-valuemin="0" aria-valuemax="{{.NextCost}}" style="width: {{.XPPct}}%;">
+            <div class="content">
+              <strong>{{.XP}} XP</strong>
+            </div>
+          </div>
+        </div>
+
+        {{- if not $.AtSkillCap}}
+        <p class="cost">Your next skill costs {{.NextCost}} XP to learn.</p>
+        {{- end}}
+
+        <ul class="skills rank-0">
+          {{- range .Roots}}
+            {{template "skill_node" .}}
+          {{- end}}
+        </ul>
+      </div>
+      {{- end}}
+    </div>
+
+    <div class="row">
+      <div class="text-center">
+        <br>
+        <button class="btn btn-default" onclick="$('.not-purchasable').show(); $(this).hide();">Show Unpurchasable Skills</button>
+        <br>
+      </div>
+    </div>
+  </div>
+{{end}}
+
+{{define "skill_node"}}
+<li class="skill rank-{{.Rank}}{{if .Bought}} purchased{{end}}{{if not .Buyable}} not-purchasable{{end}}">
+  <div class="content">
+    <label>{{.Name}}</label>
+    <p>{{.Description}}</p>
+    {{- if .Bought}}
+      {{- if .Sellable}}
+      <form method="POST" action="/game/skills/sell/{{.ID}}">
+        <input class="btn btn-danger btn-sm" type="submit" value="Unlearn">
+      </form>
+      {{- end}}
+    {{- else if .Buyable}}
+      {{- if .CanAfford}}
+        {{- if .AtSkillCap}}
+        <div class="buttons">
+          <input class="btn btn-default btn-sm disabled" type="submit" disabled="disabled" value="At Skill Cap">
+        </div>
+        {{- else}}
+        <form method="POST" action="/game/skills/buy/{{.ID}}">
+          <input class="btn btn-default btn-sm" type="submit" value="Learn">
+        </form>
+        {{- end}}
+      {{- else}}
+      <div class="buttons">
+        <input class="btn btn-default btn-sm disabled" type="submit" disabled="disabled" value="Insufficient XP">
+      </div>
+      {{- end}}
+    {{- else if .ParentName}}
+    <p class="requirement">Requires {{.ParentName}}.</p>
+    {{- end}}
+  </div>
+  {{- if .Children}}
+  <ul class="skills">
+    {{- range .Children}}
+      {{template "skill_node" .}}
+    {{- end}}
+  </ul>
+  {{- end}}
+</li>
+{{end}}
