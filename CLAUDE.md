@@ -15,8 +15,9 @@ This file provides guidance to coding agents working in this repository.
 Sjantolin (`github.com/playbymail/sjantolin`) is a fork of `github.com/JohnJuraz/shintolin-1` (a CoffeeScript/Express/MongoDB/Pug/Stylus port of Shintolin) being ported to a single Go binary following the architecture and conventions of `../shintolin`.
 
 Current status:
-- **Phase 1 (Skeleton):** `go.mod`, `version.go`, `internal/cerrs`, `internal/dotenv`, `internal/web` (serving `/healthz`, compiled CSS from Stylus, and embedded static files from `apps/assets/public/`), and `cmd/sjantolin` (`serve` and `version`).
-- **Phases 2–8:** Planned in `PORTING.md` section 6. The original CoffeeScript source remains in the repository until cutover (Phase 8).
+- **Phase 1 (Skeleton):** Done (`go.mod`, `version.go`, `internal/cerrs`, `internal/dotenv`, `internal/web` static/CSS assets, `cmd/sjantolin`).
+- **Phase 2 (Static data, schema, and store):** Done (`internal/data` with full cross-reference validation and embedded `shintolin.tsv`, `internal/store` SQLite schema and queries via `zombiezen.com/go/sqlite`, `internal/game` clock/RNG/coords/bootstrap, and `initdb` / `bootstrap` subcommands).
+- **Phases 3–8:** Planned in `PORTING.md` section 6. The original CoffeeScript source remains in the repository until cutover (Phase 8).
 
 ## Commands
 
@@ -25,6 +26,8 @@ go vet ./...
 go test ./...
 go test ./internal/dotenv -run TestName      # a single test
 go run ./cmd/sjantolin version               # print version (needs no -env)
+go run ./cmd/sjantolin -env agent initdb     # create database tables; safe to repeat
+go run ./cmd/sjantolin -env agent bootstrap  # load shintolin.tsv and create admin Ecce
 go run ./cmd/sjantolin -env agent            # serve; always -env agent
 ```
 

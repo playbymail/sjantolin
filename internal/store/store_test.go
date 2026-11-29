@@ -1,0 +1,314 @@
+// Copyright (c) 2026 Michael D Henderson.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package store_test
+
+import (
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/playbymail/sjantolin/internal/store"
+)
+
+func openTestStore(t *testing.T) *store.Store {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.InitSchema(t.Context()); err != nil {
+		t.Fatalf("InitSchema: %v", err)
+	}
+	return st
+}
+
+func TestOpenMemoryAndIdempotentSchema(t *testing.T) {
+	st, err := store.Open(store.Memory)
+	if err != nil {
+		t.Fatalf("Open(Memory): %v", err)
+	}
+	defer func() { _ = st.Close() }()
+
+	// Calling InitSchema twice must succeed.
+	for range 2 {
+		if err := st.InitSchema(t.Context()); err != nil {
+			t.Fatalf("InitSchema: %v", err)
+		}
+	}
+
+	var count int
+	err = st.View(t.Context(), func(tx *store.Tx) error {
+		var err error
+		count, err = tx.CountTotalPlayers()
+		return err
+	})
+	if err != nil || count != 0 {
+		t.Fatalf("CountTotalPlayers = %d, %v; want 0, nil", count, err)
+	}
+}
+
+func TestCharactersItemsSkillsBadges(t *testing.T) {
+	st := openTestStore(t)
+	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+
+	var charID int
+	err := st.Update(t.Context(), func(tx *store.Tx) error {
+		var err error
+		charID, err = tx.CreateCharacter(store.NewCharacter{
+			Slug:         "ecce",
+			Name:         "Ecce",
+			Email:        "ecce@example.com",
+			PasswordHash: "hashed",
+			X:            1,
+			Y:            2,
+			Z:            0,
+			Now:          now,
+		})
+		if err != nil {
+			return err
+		}
+		// Duplicate name (case-insensitive) fails with ErrNameTaken.
+		if _, err := tx.CreateCharacter(store.NewCharacter{
+			Slug: "ecce2", Name: "ECCE", Email: "other@example.com", Now: now,
+		}); !errors.Is(err, store.ErrNameTaken) {
+			t.Errorf("dup name err = %v, want ErrNameTaken", err)
+		}
+		// Duplicate email fails with ErrEmailTaken.
+		if _, err := tx.CreateCharacter(store.NewCharacter{
+			Slug: "other", Name: "Other", Email: "ECCE@example.com", Now: now,
+		}); !errors.Is(err, store.ErrEmailTaken) {
+			t.Errorf("dup email err = %v, want ErrEmailTaken", err)
+		}
+
+		// Skills, items, XP, badges, AP.
+		if err := tx.AddSkill(charID, "foraging"); err != nil {
+			return err
+		}
+		if err := tx.AddSkill(charID, "foraging"); err != nil { // idempotent
+			return err
+		}
+		if err := tx.AddCharacterItem(charID, "ocarina", 1); err != nil {
+			return err
+		}
+		if err := tx.AddCharacterItem(charID, "stick", 5); err != nil {
+			return err
+		}
+		if err := tx.RemoveCharacterItem(charID, "stick", 2); err != nil {
+			return err
+		}
+		if err := tx.RemoveCharacterItem(charID, "ocarina", 1); err != nil {
+			return err
+		}
+		if err := tx.GiveXP(charID, "crafter", 250); err != nil {
+			return err
+		}
+		if err := tx.GrantBadge(charID, "developer", now); err != nil {
+			return err
+		}
+		later := now.Add(time.Hour)
+		if err := tx.ChangeAP(charID, -5500, 0, 100000, &later); err != nil {
+			return err
+		}
+		if err := tx.SetCharacterDeveloper(charID, true); err != nil {
+			return err
+		}
+		// Spawn a creature on the same tile.
+		_, err = tx.CreateCreature(store.NewCreature{
+			CreatureType: "boar",
+			Name:         "wild boar",
+			X:            1,
+			Y:            2,
+			Z:            0,
+			HP:           20,
+			Now:          now,
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	err = st.View(t.Context(), func(tx *store.Tx) error {
+		c, err := tx.CharacterBySlug("ecce")
+		if err != nil {
+			return err
+		}
+		if c.ID != charID || !c.Developer || c.XPCrafter != 250 || c.APMilli != 94500 {
+			t.Errorf("unexpected character: %+v", c)
+		}
+		skills, err := tx.CharacterSkills(charID)
+		if err != nil || len(skills) != 1 || skills[0] != "foraging" {
+			t.Errorf("skills = %v, %v", skills, err)
+		}
+		items, err := tx.CharacterItems(charID)
+		if err != nil || len(items) != 1 || items[0].ItemID != "stick" || items[0].Count != 3 {
+			t.Errorf("items = %v, %v", items, err)
+		}
+		badges, err := tx.CharacterBadges(charID)
+		if err != nil || len(badges) != 1 || badges[0].BadgeID != "developer" {
+			t.Errorf("badges = %v, %v", badges, err)
+		}
+		at, err := tx.CharactersAt(1, 2, 0)
+		if err != nil || len(at) != 2 {
+			t.Errorf("CharactersAt = %d, %v; want 2", len(at), err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("View: %v", err)
+	}
+}
+
+func TestTilesSettlementsMessagesSessionsHitsTicks(t *testing.T) {
+	st := openTestStore(t)
+	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+
+	err := st.Update(t.Context(), func(tx *store.Tx) error {
+		if err := tx.UpsertTile(0, 0, 0, "grassland_1", "westwood"); err != nil {
+			return err
+		}
+		if err := tx.SetTileBuilding(0, 0, 0, "totem", 250, true); err != nil {
+			return err
+		}
+		if err := tx.AddTileItem(0, 0, 0, "log", 4); err != nil {
+			return err
+		}
+		if err := tx.RemoveTileItem(0, 0, 0, "log", 1); err != nil {
+			return err
+		}
+		if err := tx.AddTileOveruse(0, 0, 0, 15); err != nil {
+			return err
+		}
+		if err := tx.AddTileOveruse(0, 0, 0, -5); err != nil {
+			return err
+		}
+
+		founderID, err := tx.CreateCharacter(store.NewCharacter{
+			Slug: "alice", Name: "Alice", Email: "alice@example.com", X: 0, Y: 0, Now: now,
+		})
+		if err != nil {
+			return err
+		}
+		memberID, err := tx.CreateCharacter(store.NewCharacter{
+			Slug: "bob", Name: "Bob", Email: "bob@example.com", X: 0, Y: 0, Now: now,
+		})
+		if err != nil {
+			return err
+		}
+
+		sID, err := tx.CreateSettlement(store.NewSettlement{
+			Slug: "oakvale", Name: "Oakvale", X: 0, Y: 0, Region: "westwood", FounderID: founderID, Now: now,
+		})
+		if err != nil {
+			return err
+		}
+		if err := tx.SetTileSettlement(0, 0, 0, sID); err != nil {
+			return err
+		}
+		if err := tx.JoinSettlement(sID, memberID, true, now); err != nil {
+			return err
+		}
+		if err := tx.PromoteMember(sID, memberID); err != nil {
+			return err
+		}
+		if err := tx.VoteFor(sID, memberID, founderID); err != nil {
+			return err
+		}
+		if err := tx.AddSettlementFavor(sID, 3); err != nil {
+			return err
+		}
+
+		if _, err := tx.InsertMessage(store.ChatMessage{
+			Tx:          "tx1",
+			Type:        "social",
+			SenderID:    founderID,
+			SenderName:  "Alice",
+			SenderSlug:  "alice",
+			RecipientID: memberID,
+			Volume:      "say",
+			Text:        "hello",
+			Sent:        now,
+		}); err != nil {
+			return err
+		}
+
+		if err := tx.CreateSession(store.Session{
+			TokenHash:   "hash1",
+			CharacterID: founderID,
+			Developer:   true,
+			Created:     now,
+			Expires:     now.Add(time.Hour),
+		}); err != nil {
+			return err
+		}
+		if err := tx.UpdateSessionCharacter("hash1", memberID, founderID); err != nil {
+			return err
+		}
+
+		if err := tx.RecordHit(founderID, "127.0.0.1", "2026-06-01", now); err != nil {
+			return err
+		}
+		if err := tx.RecordHit(founderID, "127.0.0.1", "2026-06-01", now.Add(time.Minute)); err != nil {
+			return err
+		}
+
+		return tx.SetTickLastRun("ap", now)
+	})
+	if err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+
+	err = st.View(t.Context(), func(tx *store.Tx) error {
+		tile, err := tx.TileAt(0, 0, 0)
+		if err != nil {
+			return err
+		}
+		if tile.Building != "totem" || !tile.HQ || tile.OveruseTenths != 10 {
+			t.Errorf("unexpected tile: %+v", tile)
+		}
+		items, err := tx.TileItems(0, 0, 0)
+		if err != nil || len(items) != 1 || items[0].Count != 3 {
+			t.Errorf("tile items = %v, %v", items, err)
+		}
+		s, err := tx.SettlementBySlug("oakvale")
+		if err != nil {
+			return err
+		}
+		if s.Favor != 3 {
+			t.Errorf("favor = %d, want 3", s.Favor)
+		}
+		members, err := tx.SettlementMembers(s.ID)
+		if err != nil || len(members) != 2 {
+			t.Fatalf("members = %v, %v", members, err)
+		}
+		if members[1].Provisional || members[1].VotingForID != members[0].CharacterID {
+			t.Errorf("unexpected second member: %+v", members[1])
+		}
+		msgs, err := tx.MessagesForRecipient(members[1].CharacterID, 0, 10)
+		if err != nil || len(msgs) != 1 || msgs[0].Text != "hello" {
+			t.Errorf("msgs = %v, %v", msgs, err)
+		}
+		sess, err := tx.SessionByTokenHash("hash1", now.Add(10*time.Minute))
+		if err != nil {
+			return err
+		}
+		if sess.CharacterID != members[1].CharacterID || sess.PossessorID != members[0].CharacterID {
+			t.Errorf("unexpected session: %+v", sess)
+		}
+		hits, err := tx.HitsByIP("127.0.0.1")
+		if err != nil || len(hits) != 1 || hits[0].Hits != 2 {
+			t.Errorf("hits = %v, %v", hits, err)
+		}
+		last, ok, err := tx.TickLastRun("ap")
+		if err != nil || !ok || !last.Equal(now) {
+			t.Errorf("TickLastRun = %v, %v, %v; want %v, true, nil", last, ok, err, now)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("View: %v", err)
+	}
+}

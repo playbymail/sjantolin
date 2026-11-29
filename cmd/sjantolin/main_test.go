@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -124,16 +125,43 @@ func TestParseServeFlags(t *testing.T) {
 	})
 }
 
+func TestInitDB(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "game.db")
+	args := []string{"-env", "test", "initdb", "-db", db}
+	for range 2 {
+		var stdout bytes.Buffer
+		if err := run(t.Context(), args, &stdout, io.Discard); err != nil {
+			t.Fatalf("initdb: %v", err)
+		}
+		if !strings.Contains(stdout.String(), db) {
+			t.Errorf("stdout = %q, want path %q", stdout.String(), db)
+		}
+	}
+}
+
+func TestBootstrap(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "world.db")
+	args := []string{"-env", "test", "bootstrap", "-db", db}
+	var stdout bytes.Buffer
+	if err := run(t.Context(), args, &stdout, io.Discard); err != nil {
+		t.Fatalf("bootstrap: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "4466 tiles") || !strings.Contains(stdout.String(), "created=true") {
+		t.Errorf("stdout = %q, want 4466 tiles and created=true", stdout.String())
+	}
+}
+
 // TestServe starts the server on a free port, fetches static files over
 // real HTTP, and checks that cancelling the context shuts it down cleanly.
 func TestServe(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
+	db := filepath.Join(t.TempDir(), "serve.db")
 	var stderr syncBuffer
 	done := make(chan error, 1)
 	go func() {
-		done <- run(ctx, []string{"-env", "test", "serve", "-addr", "127.0.0.1:0"}, io.Discard, &stderr)
+		done <- run(ctx, []string{"-env", "test", "serve", "-addr", "127.0.0.1:0", "-db", db}, io.Discard, &stderr)
 	}()
 
 	const marker = "listening on "

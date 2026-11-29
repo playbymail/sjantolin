@@ -214,11 +214,11 @@ The scheduler wakes on each 10-minute boundary, runs any due group inside its ow
 
 Each phase ends with passing `go vet ./...` and `go test ./...`, a version bump in `version.go`, and runnable functionality.
 
-1. **Skeleton.** *(Current phase.)*
+1. **Skeleton.** *(Done.)*
    `PORTING.md`, `WORKFLOW.md`, `TOOLING.md`, `CLAUDE.md`, `go.mod`, `version.go`, `internal/cerrs`, `internal/dotenv`, compiled CSS from Stylus, embedded `apps/assets/public/` static files, `cmd/sjantolin` (`serve`, `version`) serving `/healthz` and all static/CSS URLs, with tests.
    *Done when:* `go vet ./...` and `go test ./...` pass, and all CSS, fonts, JS, and tile images load from the Go server.
-2. **Static data, schema, and store.**
-   Port `data/` (badges, buildings, creatures, items, regions, skills, skill tree, terrains) + cross-reference validator, `internal/store` SQLite schema (`schema.sql`) and CRUD/query methods, `initdb` and `bootstrap` subcommands (loading `bootstrap.tsv` / `shintolin.tsv`), and `time.js` calendar + `coords_in_circle_around` geometry tests.
+2. **Static data, schema, and store.** *(Done.)*
+   Port `data/` (badges, buildings, creatures, items, regions, skills, skill tree, terrains) + cross-reference validator, `internal/store` SQLite schema (`schema.sql`) and CRUD/query methods, `initdb` and `bootstrap` subcommands (loading `shintolin.tsv`), and `time.js` calendar + `coords_in_circle_around` geometry tests.
    *Done when:* all static data validates, recipe tests pass, store tests pass against temporary/in-memory SQLite, and `bootstrap` populates a playable world.
 3. **Accounts, sessions, and website pages.**
    Website layout, `/`, `/login`, `/logout`, `/register`, `/reset-password`, `/updates` (release notes), `/faq`, `/discord`, `/sotg/2015-07-17`, rate limiting, `track_hits`, `http.CrossOriginProtection`.
@@ -258,8 +258,14 @@ Fix (bugs, crashes, security):
 - Denormalized `tile.people` arrays in MongoDB could drift from `characters.(x,y,z)`. Fixed: derive tile occupants directly from indexed `characters(x, y, z)`.
 - `apps/website/routes/register.coffee` had optional Google reCAPTCHA. Dropped per decision 3; replaced with IP rate limiting.
 - `apps/game/routes/actions.coffee` and `move.coffee` track `last_action` / `last_move` rate limits in an unbounded process-local JS object keyed by character name. Fixed: clean, testable cooldown check with injected clock.
+- `data/buildings/shrine_fertility.coffee` repair recipe referenced `water_pot` and `stone_sickle` instead of `pot_water` and `sickle_stone`. Fixed in `internal/data/buildings.go` so recipe validation passes.
+- `data/map-backups/bootstrap.tsv` is an outdated map referencing pre-migration terrain `grassland` and archived region `midlands` (`data/regions-old/`), whereas `data/map-backups/shintolin.tsv` (4,466 tiles) matches all current terrains and regions. `internal/data` embeds `shintolin.tsv` and `bootstrap` defaults to it.
+- `data/terrains/grassland_1.coffee` declared `dig_odds: (tile, character)` with reversed parameter order so diminishing returns read `character.searches` instead of `tile.searches`. Fixed: `dig_odds` uses the tile's `searches` like `forest_1` and `floodplain`.
 
 Preserve and document (game rules & balance — audit further in Phases 2–6):
+- `data/buildings/guardstand.coffee` references `MAX_OCCUPANCY` without defining it (`length <= undefined` is always false, giving 0 recovery); `guardstand_pre` is also `developer: true`. Documented via `RecoverySpec.BrokenZeroOccupancy` in `internal/data/buildings.go`.
+- `data/items/huckleberry.coffee` returns literal `0.5` in Winter instead of `odds * 0.5`. Preserved via `Item.WinterSearchLiteral`.
+- `data/terrains/lake_shore.coffee` returns `{stone: 0.25}` directly without `define_loot_table` (no search diminishing returns). Preserved via `Terrain.SearchNoDiminishing`.
 - `bin/tick_hunger/_tick` is a no-op; hunger runs once daily inside `bin/tick_day/_tick` (`bin/tick_day/hunger`).
 - `bin/tick_day/hunger` auto-eats a food item from inventory whenever the character has any food (even if `hunger > 0`), and only reduces `hunger` / `hp` / `hp_max` when carrying no food. Document and confirm during Phase 6.
 - `time.js` computes the game year from `2009-03-16 UTC` with 12 real-life days per year (3 days per season, 1 day per Early/Mid/Late month). Keep the exact arithmetic.

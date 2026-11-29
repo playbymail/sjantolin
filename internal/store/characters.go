@@ -1,0 +1,431 @@
+// Copyright (c) 2026 Michael D Henderson.
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package store
+
+import (
+	"fmt"
+	"time"
+
+	"zombiezen.com/go/sqlite"
+)
+
+// Character represents a player or wildlife creature row in characters.
+// Coffee: commands/create_character.coffee, commands/create_creature.coffee
+type Character struct {
+	ID                    int
+	IsCreature            bool
+	CreatureType          string
+	Slug                  string
+	Name                  string
+	Email                 string
+	PasswordHash          string
+	X, Y, Z               int
+	HP                    int
+	HPMax                 int
+	APMilli               int // AP * 1000 (100000 == 100.0 AP)
+	RecoveryMilli         int // AP/hr * 1000 (3000 == 3.0 AP/hr)
+	Hunger                int
+	LastAction            time.Time
+	LastDeath             *time.Time
+	LastRevived           time.Time
+	Created               time.Time
+	Level                 int
+	LevelCrafter          int
+	LevelWarrior          int
+	LevelHerbalist        int
+	LevelWanderer         int
+	XPCrafter             int
+	XPWarrior             int
+	XPHerbalist           int
+	XPWanderer            int
+	Kills                 int
+	Frags                 int
+	Deaths                int
+	Revives               int
+	Bio                   string
+	ImageURL              string
+	Title                 string
+	SettlementID          int // 0 if unaffiliated
+	SettlementJoined      *time.Time
+	SettlementProvisional bool
+	Developer             bool
+	Banned                bool
+}
+
+// AP returns the character's AP as a floating-point value.
+func (c *Character) AP() float64 {
+	return float64(c.APMilli) / 1000.0
+}
+
+// NewCharacter holds the inputs required to register a player character.
+type NewCharacter struct {
+	Slug                  string
+	Name                  string
+	Email                 string
+	PasswordHash          string
+	X, Y, Z               int
+	SettlementID          int
+	SettlementProvisional bool
+	Now                   time.Time
+}
+
+// NewCreature holds the inputs required to spawn a wildlife creature.
+type NewCreature struct {
+	CreatureType string
+	Name         string
+	X, Y, Z      int
+	HP           int
+	Now          time.Time
+}
+
+// ItemStack is one item and count in a character or tile inventory.
+type ItemStack struct {
+	ItemID string
+	Count  int
+}
+
+// BadgeGrant is a badge awarded to a character.
+type BadgeGrant struct {
+	BadgeID   string
+	GrantedAt time.Time
+}
+
+const characterColumns = `id, is_creature, creature_type, slug, name, email, password_hash,
+	x, y, z, hp, hp_max, ap_milli, recovery_milli, hunger,
+	last_action, last_death, last_revived, created,
+	level, level_crafter, level_warrior, level_herbalist, level_wanderer,
+	xp_crafter, xp_warrior, xp_herbalist, xp_wanderer,
+	kills, frags, deaths, revives, bio, image_url, title,
+	settlement_id, settlement_joined, settlement_provisional, developer, banned`
+
+func scanCharacter(stmt *sqlite.Stmt) *Character {
+	return &Character{
+		ID:                    stmt.ColumnInt(0),
+		IsCreature:            stmt.ColumnBool(1),
+		CreatureType:          stmt.ColumnText(2),
+		Slug:                  stmt.ColumnText(3),
+		Name:                  stmt.ColumnText(4),
+		Email:                 stmt.ColumnText(5),
+		PasswordHash:          stmt.ColumnText(6),
+		X:                     stmt.ColumnInt(7),
+		Y:                     stmt.ColumnInt(8),
+		Z:                     stmt.ColumnInt(9),
+		HP:                    stmt.ColumnInt(10),
+		HPMax:                 stmt.ColumnInt(11),
+		APMilli:               stmt.ColumnInt(12),
+		RecoveryMilli:         stmt.ColumnInt(13),
+		Hunger:                stmt.ColumnInt(14),
+		LastAction:            fromUnix(stmt.ColumnInt64(15)),
+		LastDeath:             fromNullableUnix(stmt, 16),
+		LastRevived:           fromUnix(stmt.ColumnInt64(17)),
+		Created:               fromUnix(stmt.ColumnInt64(18)),
+		Level:                 stmt.ColumnInt(19),
+		LevelCrafter:          stmt.ColumnInt(20),
+		LevelWarrior:          stmt.ColumnInt(21),
+		LevelHerbalist:        stmt.ColumnInt(22),
+		LevelWanderer:         stmt.ColumnInt(23),
+		XPCrafter:             stmt.ColumnInt(24),
+		XPWarrior:             stmt.ColumnInt(25),
+		XPHerbalist:           stmt.ColumnInt(26),
+		XPWanderer:            stmt.ColumnInt(27),
+		Kills:                 stmt.ColumnInt(28),
+		Frags:                 stmt.ColumnInt(29),
+		Deaths:                stmt.ColumnInt(30),
+		Revives:               stmt.ColumnInt(31),
+		Bio:                   stmt.ColumnText(32),
+		ImageURL:              stmt.ColumnText(33),
+		Title:                 stmt.ColumnText(34),
+		SettlementID:          stmt.ColumnInt(35),
+		SettlementJoined:      fromNullableUnix(stmt, 36),
+		SettlementProvisional: stmt.ColumnBool(37),
+		Developer:             stmt.ColumnBool(38),
+		Banned:                stmt.ColumnBool(39),
+	}
+}
+
+func (tx *Tx) oneCharacter(query string, args ...any) (*Character, error) {
+	var c *Character
+	err := tx.query(query, func(stmt *sqlite.Stmt) error {
+		c = scanCharacter(stmt)
+		return nil
+	}, args...)
+	if err != nil {
+		return nil, err
+	}
+	if c == nil {
+		return nil, fmt.Errorf("character: %w", ErrNotFound)
+	}
+	return c, nil
+}
+
+func (tx *Tx) manyCharacters(query string, args ...any) ([]*Character, error) {
+	var list []*Character
+	err := tx.query(query, func(stmt *sqlite.Stmt) error {
+		list = append(list, scanCharacter(stmt))
+		return nil
+	}, args...)
+	return list, err
+}
+
+// CreateCharacter inserts a new player character and returns its ID.
+// Coffee: commands/create_character.coffee
+func (tx *Tx) CreateCharacter(n NewCharacter) (int, error) {
+	if _, taken, err := tx.queryInt64(
+		`SELECT 1 FROM characters WHERE is_creature = 0 AND (name = ? COLLATE NOCASE OR slug = ?)`,
+		n.Name, n.Slug,
+	); err != nil {
+		return 0, err
+	} else if taken {
+		return 0, fmt.Errorf("character %q: %w", n.Name, ErrNameTaken)
+	}
+	if _, taken, err := tx.queryInt64(
+		`SELECT 1 FROM characters WHERE is_creature = 0 AND email = ? COLLATE NOCASE`,
+		n.Email,
+	); err != nil {
+		return 0, err
+	} else if taken {
+		return 0, fmt.Errorf("email %q: %w", n.Email, ErrEmailTaken)
+	}
+
+	nowSec := unix(n.Now)
+	var joined any
+	if n.SettlementID != 0 {
+		joined = nowSec
+	}
+	err := tx.exec(`INSERT INTO characters (
+			is_creature, slug, name, email, password_hash,
+			x, y, z, last_action, last_revived, created,
+			settlement_id, settlement_joined, settlement_provisional
+		) VALUES (0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		n.Slug, n.Name, n.Email, n.PasswordHash,
+		n.X, n.Y, n.Z, nowSec, nowSec, nowSec,
+		nullableID(n.SettlementID), joined, boolInt(n.SettlementProvisional),
+	)
+	if err != nil {
+		return 0, err
+	}
+	return int(tx.conn.LastInsertRowID()), nil
+}
+
+// CreateCreature inserts a new wildlife creature and returns its ID.
+// Coffee: commands/create_creature.coffee
+func (tx *Tx) CreateCreature(n NewCreature) (int, error) {
+	nowSec := unix(n.Now)
+	err := tx.exec(`INSERT INTO characters (
+			is_creature, creature_type, name, x, y, z, hp, hp_max,
+			last_action, last_revived, created
+		) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		n.CreatureType, n.Name, n.X, n.Y, n.Z, n.HP, n.HP,
+		nowSec, nowSec, nowSec,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return int(tx.conn.LastInsertRowID()), nil
+}
+
+// CharacterByID returns the character (player or creature) with id, or ErrNotFound.
+// Coffee: queries/get_character.coffee
+func (tx *Tx) CharacterByID(id int) (*Character, error) {
+	return tx.oneCharacter("SELECT "+characterColumns+" FROM characters WHERE id = ?", id)
+}
+
+// CharacterBySlug returns the player with slug, or ErrNotFound.
+// Coffee: queries/get_character_by_slug.coffee
+func (tx *Tx) CharacterBySlug(slug string) (*Character, error) {
+	return tx.oneCharacter("SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND slug = ?", slug)
+}
+
+// CharacterByName returns the player with name (case-insensitive), or ErrNotFound.
+// Coffee: queries/get_character_by_name.coffee
+func (tx *Tx) CharacterByName(name string) (*Character, error) {
+	return tx.oneCharacter("SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND name = ? COLLATE NOCASE", name)
+}
+
+// CharacterByEmail returns the player with email (case-insensitive), or ErrNotFound.
+// Coffee: queries/get_character_by_email.coffee
+func (tx *Tx) CharacterByEmail(email string) (*Character, error) {
+	return tx.oneCharacter("SELECT "+characterColumns+" FROM characters WHERE is_creature = 0 AND email = ? COLLATE NOCASE", email)
+}
+
+// CharactersAt returns all characters (players and creatures) at (x, y, z) ordered by ID.
+func (tx *Tx) CharactersAt(x, y, z int) ([]*Character, error) {
+	return tx.manyCharacters("SELECT "+characterColumns+" FROM characters WHERE x = ? AND y = ? AND z = ? ORDER BY id", x, y, z)
+}
+
+// AllPlayers returns all non-creature characters ordered by ID.
+// Coffee: queries/all_players.coffee
+func (tx *Tx) AllPlayers() ([]*Character, error) {
+	return tx.manyCharacters("SELECT " + characterColumns + " FROM characters WHERE is_creature = 0 ORDER BY id")
+}
+
+// AllCreatures returns all wildlife creature rows ordered by ID.
+func (tx *Tx) AllCreatures() ([]*Character, error) {
+	return tx.manyCharacters("SELECT " + characterColumns + " FROM characters WHERE is_creature = 1 ORDER BY id")
+}
+
+// UpdateCharacterPos moves a character to (x, y, z).
+// Coffee: commands/teleport.coffee
+func (tx *Tx) UpdateCharacterPos(id, x, y, z int) error {
+	return tx.exec("UPDATE characters SET x = ?, y = ?, z = ? WHERE id = ?", x, y, z, id)
+}
+
+// ChangeAP adjusts a character's AP by deltaMilli, clamping to [minMilli, maxMilli],
+// and optionally updates last_action when touchAction is non-nil.
+// Coffee: commands/charge_ap.coffee
+func (tx *Tx) ChangeAP(id, deltaMilli, minMilli, maxMilli int, touchAction *time.Time) error {
+	if touchAction != nil {
+		return tx.exec(`UPDATE characters
+			SET ap_milli = MIN(?, MAX(?, ap_milli + ?)), last_action = ?
+			WHERE id = ?`, maxMilli, minMilli, deltaMilli, unix(*touchAction), id)
+	}
+	return tx.exec(`UPDATE characters
+		SET ap_milli = MIN(?, MAX(?, ap_milli + ?))
+		WHERE id = ?`, maxMilli, minMilli, deltaMilli, id)
+}
+
+// SetCharacterDeveloper toggles developer/admin status.
+func (tx *Tx) SetCharacterDeveloper(id int, dev bool) error {
+	return tx.exec("UPDATE characters SET developer = ? WHERE id = ?", boolInt(dev), id)
+}
+
+// SetCharacterBanned toggles banned status.
+func (tx *Tx) SetCharacterBanned(id int, banned bool) error {
+	return tx.exec("UPDATE characters SET banned = ? WHERE id = ?", boolInt(banned), id)
+}
+
+// SetCharacterPassword updates a player's bcrypt password hash.
+// Coffee: commands/change_password.coffee
+func (tx *Tx) SetCharacterPassword(id int, hash string) error {
+	return tx.exec("UPDATE characters SET password_hash = ? WHERE id = ?", hash, id)
+}
+
+// UpdateCharacterProfile updates bio, image_url, and title badge.
+// Coffee: commands/update_profile.coffee
+func (tx *Tx) UpdateCharacterProfile(id int, bio, imageURL, title string) error {
+	return tx.exec("UPDATE characters SET bio = ?, image_url = ?, title = ? WHERE id = ?", bio, imageURL, title, id)
+}
+
+// GiveXP increments one of the four XP columns ("crafter", "warrior", "herbalist", "wanderer").
+// Coffee: commands/give/xp.coffee
+func (tx *Tx) GiveXP(id int, category string, delta int) error {
+	var col string
+	switch category {
+	case "crafter":
+		col = "xp_crafter"
+	case "warrior":
+		col = "xp_warrior"
+	case "herbalist":
+		col = "xp_herbalist"
+	case "wanderer":
+		col = "xp_wanderer"
+	default:
+		return fmt.Errorf("%q: %w", category, ErrBadXPType)
+	}
+	return tx.exec("UPDATE characters SET "+col+" = "+col+" + ? WHERE id = ?", delta, id)
+}
+
+// AddSkill grants skillID to characterID (idempotent).
+func (tx *Tx) AddSkill(characterID int, skillID string) error {
+	return tx.exec("INSERT OR IGNORE INTO character_skills (character_id, skill_id) VALUES (?, ?)", characterID, skillID)
+}
+
+// RemoveSkill removes skillID from characterID.
+func (tx *Tx) RemoveSkill(characterID int, skillID string) error {
+	return tx.exec("DELETE FROM character_skills WHERE character_id = ? AND skill_id = ?", characterID, skillID)
+}
+
+// CharacterSkills returns the sorted skill IDs owned by characterID.
+func (tx *Tx) CharacterSkills(characterID int) ([]string, error) {
+	var skills []string
+	err := tx.query("SELECT skill_id FROM character_skills WHERE character_id = ? ORDER BY skill_id",
+		func(stmt *sqlite.Stmt) error {
+			skills = append(skills, stmt.ColumnText(0))
+			return nil
+		}, characterID)
+	return skills, err
+}
+
+// AddCharacterItem adds count (> 0) of itemID to characterID's inventory.
+// Coffee: commands/give/items.coffee
+func (tx *Tx) AddCharacterItem(characterID int, itemID string, count int) error {
+	if count <= 0 {
+		return nil
+	}
+	return tx.exec(`INSERT INTO character_items (character_id, item_id, count) VALUES (?, ?, ?)
+		ON CONFLICT (character_id, item_id) DO UPDATE SET count = count + excluded.count`,
+		characterID, itemID, count)
+}
+
+// RemoveCharacterItem subtracts count (> 0) of itemID from characterID's inventory,
+// deleting the row when the remaining count reaches zero.
+// Coffee: commands/remove_item.coffee
+func (tx *Tx) RemoveCharacterItem(characterID int, itemID string, count int) error {
+	if count <= 0 {
+		return nil
+	}
+	cur, ok, err := tx.queryInt64("SELECT count FROM character_items WHERE character_id = ? AND item_id = ?", characterID, itemID)
+	if err != nil || !ok {
+		return err
+	}
+	if int(cur) <= count {
+		return tx.exec("DELETE FROM character_items WHERE character_id = ? AND item_id = ?", characterID, itemID)
+	}
+	return tx.exec("UPDATE character_items SET count = count - ? WHERE character_id = ? AND item_id = ?", count, characterID, itemID)
+}
+
+// CharacterItems returns all item stacks carried by characterID ordered by item ID.
+func (tx *Tx) CharacterItems(characterID int) ([]ItemStack, error) {
+	var items []ItemStack
+	err := tx.query("SELECT item_id, count FROM character_items WHERE character_id = ? ORDER BY item_id",
+		func(stmt *sqlite.Stmt) error {
+			items = append(items, ItemStack{
+				ItemID: stmt.ColumnText(0),
+				Count:  stmt.ColumnInt(1),
+			})
+			return nil
+		}, characterID)
+	return items, err
+}
+
+// GrantBadge awards badgeID to characterID (idempotent).
+// Coffee: commands/grant_badge.coffee
+func (tx *Tx) GrantBadge(characterID int, badgeID string, now time.Time) error {
+	return tx.exec(`INSERT OR IGNORE INTO character_badges (character_id, badge_id, granted_at)
+		VALUES (?, ?, ?)`, characterID, badgeID, unix(now))
+}
+
+// CharacterBadges returns all badges held by characterID ordered by badge ID.
+func (tx *Tx) CharacterBadges(characterID int) ([]BadgeGrant, error) {
+	var badges []BadgeGrant
+	err := tx.query("SELECT badge_id, granted_at FROM character_badges WHERE character_id = ? ORDER BY badge_id",
+		func(stmt *sqlite.Stmt) error {
+			badges = append(badges, BadgeGrant{
+				BadgeID:   stmt.ColumnText(0),
+				GrantedAt: fromUnix(stmt.ColumnInt64(1)),
+			})
+			return nil
+		}, characterID)
+	return badges, err
+}
+
+// CountTotalPlayers returns the number of registered player accounts.
+// Coffee: queries/count_total_characters.coffee
+func (tx *Tx) CountTotalPlayers() (int, error) {
+	n, _, err := tx.queryInt64("SELECT COUNT(*) FROM characters WHERE is_creature = 0")
+	return int(n), err
+}
+
+// CountActivePlayers returns the number of players who acted since cutoff.
+// Coffee: queries/count_active_characters.coffee
+func (tx *Tx) CountActivePlayers(since time.Time) (int, error) {
+	n, _, err := tx.queryInt64("SELECT COUNT(*) FROM characters WHERE is_creature = 0 AND last_action >= ?", unix(since))
+	return int(n), err
+}
+
+// DeleteCharacter removes a character or creature row (cascading skills, items, badges, sessions).
+// Coffee: commands/remove_player.coffee, commands/remove_creature.coffee
+func (tx *Tx) DeleteCharacter(id int) error {
+	return tx.exec("DELETE FROM characters WHERE id = ?", id)
+}

@@ -4,6 +4,8 @@
 // Command sjantolin serves the game.
 //
 //	sjantolin -env <environment> [serve [-addr host:port] [-db path] [-trust-proxy]]
+//	sjantolin -env <environment> initdb [-db path]
+//	sjantolin -env <environment> bootstrap [-db path] [-map name-or-file] [-admin name] [-email addr] [-password pw]
 //	sjantolin version
 package main
 
@@ -24,7 +26,10 @@ import (
 
 	"github.com/playbymail/sjantolin"
 	"github.com/playbymail/sjantolin/internal/cerrs"
+	"github.com/playbymail/sjantolin/internal/data"
 	"github.com/playbymail/sjantolin/internal/dotenv"
+	"github.com/playbymail/sjantolin/internal/game"
+	"github.com/playbymail/sjantolin/internal/store"
 	"github.com/playbymail/sjantolin/internal/web"
 )
 
@@ -54,6 +59,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stderr, "usage: sjantolin -env <environment> [command] [flags]")
 		fmt.Fprintln(stderr, "\ncommands:")
 		fmt.Fprintln(stderr, "  serve      run the web server (the default)")
+		fmt.Fprintln(stderr, "  initdb     create the database tables")
+		fmt.Fprintln(stderr, "  bootstrap  load the world map and create the initial developer account")
 		fmt.Fprintln(stderr, "  version    print the version")
 		fmt.Fprintln(stderr, "\nflags:")
 		global.PrintDefaults()
@@ -80,6 +87,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("-env %q: %w", *env, err)
 		}
 		return serve(ctx, *env, rest, stderr)
+	case "initdb":
+		if err := dotenv.Load(*env); err != nil {
+			return fmt.Errorf("-env %q: %w", *env, err)
+		}
+		return initDB(ctx, rest, stdout, stderr)
+	case "bootstrap":
+		if err := dotenv.Load(*env); err != nil {
+			return fmt.Errorf("-env %q: %w", *env, err)
+		}
+		return bootstrap(ctx, rest, stdout, stderr)
 	default:
 		return fmt.Errorf("%q: %w", command, ErrUnknownCommand)
 	}
@@ -90,6 +107,12 @@ type serveConfig struct {
 	addr       string
 	db         string
 	trustProxy bool
+}
+
+// dbFlag defines the -db flag shared by serve, initdb, and bootstrap.
+func dbFlag(fs *flag.FlagSet, db *string) {
+	fs.StringVar(db, "db", cmp.Or(os.Getenv("SJANTOLIN_DATABASE"), "sjantolin.db"),
+		"database file, or "+store.Memory+" for an in-memory database (default from $SJANTOLIN_DATABASE)")
 }
 
 // parseServeFlags reads the serve flags, taking each default from the
@@ -114,8 +137,7 @@ func parseServeFlags(args []string, stderr io.Writer) (serveConfig, error) {
 			cmp.Or(os.Getenv("SJANTOLIN_HOST"), "localhost"),
 			cmp.Or(os.Getenv("SJANTOLIN_PORT"), "8080")),
 		"listen address (default from $SJANTOLIN_HOST and $SJANTOLIN_PORT)")
-	fs.StringVar(&cfg.db, "db", cmp.Or(os.Getenv("SJANTOLIN_DATABASE"), "sjantolin.db"),
-		"database file (default from $SJANTOLIN_DATABASE)")
+	dbFlag(fs, &cfg.db)
 	fs.BoolVar(&cfg.trustProxy, "trust-proxy", trustProxy,
 		"take the client address from X-Forwarded-For (default from $SJANTOLIN_TRUST_PROXY)")
 	if err := fs.Parse(args); err != nil {
@@ -127,10 +149,105 @@ func parseServeFlags(args []string, stderr io.Writer) (serveConfig, error) {
 	return cfg, nil
 }
 
+// initDB creates the database file if it does not exist and applies the schema.
+// It is safe to repeat on an existing database.
+func initDB(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	var db string
+	fs := flag.NewFlagSet("sjantolin initdb", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dbFlag(fs, &db)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("initdb: unexpected argument %q", fs.Arg(0))
+	}
+
+	if _, err := data.Load(); err != nil {
+		return err
+	}
+	st, err := store.Open(db)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = st.Close() }()
+
+	if err := st.InitSchema(ctx); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(stdout, "initialized schema in %s\n", db)
+	return err
+}
+
+// bootstrap initializes the schema, loads the world map, and creates an
+// initial developer account if one does not already exist.
+// Coffee: bin/dev/bootstrap-production
+func bootstrap(ctx context.Context, args []string, stdout, stderr io.Writer) error {
+	var db, mapArg, adminName, adminEmail, adminPassword string
+	fs := flag.NewFlagSet("sjantolin bootstrap", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dbFlag(fs, &db)
+	fs.StringVar(&mapArg, "map", "shintolin.tsv", "embedded map name (shintolin.tsv) or path to a TSV map file")
+	fs.StringVar(&adminName, "admin", "Ecce", "initial developer character name")
+	fs.StringVar(&adminEmail, "email", "ecce@example.com", "initial developer email")
+	fs.StringVar(&adminPassword, "password", "password", "initial developer password")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("bootstrap: unexpected argument %q", fs.Arg(0))
+	}
+
+	d, err := data.Load()
+	if err != nil {
+		return err
+	}
+
+	opts := game.BootstrapOptions{
+		MapName:       mapArg,
+		AdminName:     adminName,
+		AdminEmail:    adminEmail,
+		AdminPassword: adminPassword,
+	}
+	if raw, readErr := os.ReadFile(mapArg); readErr == nil {
+		tiles, parseErr := data.ParseMapTSV(string(raw))
+		if parseErr != nil {
+			return parseErr
+		}
+		opts.Tiles = tiles
+	}
+
+	st, err := store.Open(db)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = st.Close() }()
+
+	res, err := game.Bootstrap(ctx, st, d, opts)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(stdout, "bootstrapped %s: %d tiles loaded (admin %q id=%d created=%t)\n",
+		db, res.TilesLoaded, adminName, res.AdminID, res.AdminCreated)
+	return err
+}
+
 // serve starts the HTTP server and stops it cleanly when ctx is cancelled.
 func serve(ctx context.Context, env string, args []string, stderr io.Writer) error {
 	cfg, err := parseServeFlags(args, stderr)
 	if err != nil {
+		return err
+	}
+
+	if _, err := data.Load(); err != nil {
+		return err
+	}
+	st, err := store.Open(cfg.db)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = st.Close() }()
+	if err := st.InitSchema(ctx); err != nil {
 		return err
 	}
 
