@@ -338,6 +338,10 @@ func (s *server) handleDevTeleportToCoords(w http.ResponseWriter, r *http.Reques
 	if err := s.store.Update(r.Context(), func(tx *store.Tx) error {
 		return game.DevTeleportToCoords(tx, s.data, now, v.Character.ID, x, y, z)
 	}); err != nil {
+		if msg, isUser := game.AsUserError(err); isUser {
+			redirectWithError(w, r, "/game/dev", msg)
+			return
+		}
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}

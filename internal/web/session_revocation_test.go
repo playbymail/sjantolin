@@ -6,6 +6,7 @@ package web
 import (
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"golang.org/x/crypto/bcrypt"
@@ -204,5 +205,22 @@ func TestRemovePossessorLogsOut(t *testing.T) {
 	}
 	if rec := getWithCookies(env.handler, "/game", devCookie); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login" {
 		t.Errorf("GET /game after removing possessor: status=%d loc=%q, want redirect to /login", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+// Issue #5: an invalid z is refused with a message on /game/dev, not a 500.
+func TestDevTeleportToCoordsRejectsInvalidZ(t *testing.T) {
+	env := sessionTestEnv(t)
+	_, devCookie := registerAndLogin(t, env, "Wanda", "wanda@example.com", true)
+
+	for _, form := range []url.Values{
+		{"x": {"5"}, "y": {"5"}, "z": {"7"}},
+		{"coords": {"5,5,-1"}},
+		{"x": {"5"}, "y": {"5"}, "z": {"1"}},
+	} {
+		rec := postForm(env.handler, "/game/dev/teleport-to-coords", form, devCookie)
+		if loc := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || !strings.HasPrefix(loc, "/game/dev?error=Invalid+Coords") {
+			t.Errorf("teleport %v: status=%d loc=%q, want redirect to /game/dev?error=Invalid+Coords...", form, rec.Code, loc)
+		}
 	}
 }

@@ -149,10 +149,28 @@ func DevAnnounce(tx *store.Tx, now time.Time, rng *Rand, text string) error {
 	return BroadcastMessage(tx, rng, now, "announcement", nil, nil, "", text, MessagePayload{})
 }
 
-// DevTeleportToCoords teleports charID to (x, y, z).
+// DevTeleportToCoords teleports charID to (x, y, z). z must be 0 (exterior)
+// or 1 (interior), and z = 1 requires a building with an interior on the
+// exterior tile (x, y, 0); anything else is refused with "Invalid Coords"
+// rather than placing the character on a tile that does not exist in the
+// world (issue #5).
 //
 // Coffee: apps/game/routes/dev.coffee
 func DevTeleportToCoords(tx *store.Tx, d *data.Data, now time.Time, charID, x, y, z int) error {
+	switch z {
+	case 0:
+	case 1:
+		outside, err := loadTileOrSynthetic(tx, x, y, 0)
+		if err != nil {
+			return err
+		}
+		b := d.Buildings[outside.Building]
+		if outside.Building == "" || b == nil || b.Interior == "" {
+			return userError("Invalid Coords: there is no building with an interior there.")
+		}
+	default:
+		return userError("Invalid Coords: z must be 0 (outside) or 1 (inside).")
+	}
 	char, err := tx.CharacterByID(charID)
 	if err != nil {
 		return err
