@@ -1,0 +1,18 @@
+# One backup of the database; started daily by sjantolin-backup.timer.
+
+[Unit]
+Description=Back up the Sjantolin database
+
+[Service]
+Type=oneshot
+User=sjantolin
+Group=sjantolin
+ExecStart=/opt/sjantolin/backup.sh
+UMask=0027
+StateDirectory=sjantolin
+# The same mode as sjantolin.service gives it, or each run would reset it.
+StateDirectoryMode=0750
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true

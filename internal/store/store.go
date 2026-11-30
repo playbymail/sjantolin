@@ -66,6 +66,24 @@ func Open(path string) (*Store, error) {
 	return &Store{pool: pool}, nil
 }
 
+// Backup writes a copy of the database to a new file at path, with SQLite's
+// VACUUM INTO. The copy is one consistent snapshot, taken without stopping
+// the server: it does not wait for writers, and they do not wait for it.
+// Copying the database file instead can catch it between the main file and
+// its write-ahead log. path must not exist, or must be an empty file, and
+// its directory must exist.
+func (s *Store) Backup(ctx context.Context, path string) error {
+	conn, err := s.pool.Take(ctx)
+	if err != nil {
+		return err
+	}
+	defer s.pool.Put(conn)
+	if err := sqlitex.Execute(conn, "VACUUM INTO ?", &sqlitex.ExecOptions{Args: []any{path}}); err != nil {
+		return fmt.Errorf("back up to %s: %w", path, err)
+	}
+	return nil
+}
+
 // Close closes the database pool and waits for open transactions to finish.
 func (s *Store) Close() error {
 	return s.pool.Close()

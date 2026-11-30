@@ -14,6 +14,7 @@ sjantolin -env <environment> [command] [flags]
 | `tick` | Runs one tick group now: `ap`, `hourly`, or `day`. |
 | `admin` | Manages accounts (`set-dev`, `unset-dev`, `change-password`, `grant-badge`, `grant-ap`, `ban`, `unban`). |
 | `play` | Runs a script of game commands without the web server, printing one JSON object per command. |
+| `backup` | Writes a consistent copy of the database to a new file with SQLite `VACUUM INTO`; safe while the server runs. Used daily by `deploy/backup.sh` (see `DEPLOY.md`). |
 | `version` | Prints the version. |
 
 `sjantolin -h` lists the commands, and `sjantolin -env <environment> <command> -h` lists a command's flags.

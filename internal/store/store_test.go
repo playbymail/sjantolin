@@ -554,3 +554,42 @@ func TestSavepoint(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBackup(t *testing.T) {
+	st := openTestStore(t)
+	now := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)
+	err := st.Update(t.Context(), func(tx *store.Tx) error {
+		_, err := tx.CreateCharacter(store.NewCharacter{Slug: "ug", Name: "Ug", Email: "ug@example.com", Now: now})
+		return err
+	})
+	if err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+
+	path := filepath.Join(t.TempDir(), "backup.db")
+	if err := st.Backup(t.Context(), path); err != nil {
+		t.Fatalf("Backup: %v", err)
+	}
+
+	// The copy is a database of its own, with the rows of the original.
+	b, err := store.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = b.Close() }()
+	err = b.View(t.Context(), func(tx *store.Tx) error {
+		_, err := tx.CharacterByName("Ug")
+		return err
+	})
+	if err != nil {
+		t.Errorf("CharacterByName in the backup: %v", err)
+	}
+
+	// A second backup to the same file is refused, and so is a missing directory.
+	if err := st.Backup(t.Context(), path); err == nil {
+		t.Error("Backup over an existing backup succeeded")
+	}
+	if err := st.Backup(t.Context(), filepath.Join(t.TempDir(), "missing", "b.db")); err == nil {
+		t.Error("Backup into a directory that does not exist succeeded")
+	}
+}

@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -389,5 +390,53 @@ func TestIsLoopback(t *testing.T) {
 		if got := isLoopback(tc.addr); got != tc.want {
 			t.Errorf("isLoopback(%v) = %t, want %t", tc.addr, got, tc.want)
 		}
+	}
+}
+
+func TestBackupCommand(t *testing.T) {
+	dir := t.TempDir()
+	db := filepath.Join(dir, "game.db")
+	if err := run(t.Context(), []string{"-env", "test", "initdb", "-db", db}, io.Discard, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(dir, "backup.db")
+
+	var stdout bytes.Buffer
+	if err := run(t.Context(), []string{"-env", "test", "backup", "-db", db, dest}, &stdout, io.Discard); err != nil {
+		t.Fatalf("backup: %v", err)
+	}
+	if got, want := stdout.String(), "backed up "+db+" to "+dest+"\n"; got != want {
+		t.Errorf("stdout = %q, want %q", got, want)
+	}
+	if _, err := os.Stat(dest); err != nil {
+		t.Errorf("backup file: %v", err)
+	}
+
+	t.Run("file exists", func(t *testing.T) {
+		err := run(t.Context(), []string{"-env", "test", "backup", "-db", db, dest}, io.Discard, io.Discard)
+		if !errors.Is(err, os.ErrExist) {
+			t.Errorf("err = %v, want ErrExist", err)
+		}
+	})
+	t.Run("no database", func(t *testing.T) {
+		missing := filepath.Join(dir, "missing.db")
+		err := run(t.Context(), []string{"-env", "test", "backup", "-db", missing, filepath.Join(dir, "b2.db")}, io.Discard, io.Discard)
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("err = %v, want ErrNotExist", err)
+		}
+		if _, err := os.Stat(missing); !errors.Is(err, os.ErrNotExist) {
+			t.Error("backup created the database it was asked to copy")
+		}
+	})
+	for name, args := range map[string][]string{
+		"no file":   {"-env", "test", "backup", "-db", db},
+		"two files": {"-env", "test", "backup", "-db", db, "a.db", "b.db"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := run(t.Context(), args, io.Discard, io.Discard)
+			if !errors.Is(err, ErrNoBackupFile) {
+				t.Errorf("err = %v, want ErrNoBackupFile", err)
+			}
+		})
 	}
 }

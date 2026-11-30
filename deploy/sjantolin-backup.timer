@@ -1,0 +1,13 @@
+# Backs up the database once a day, at a time that misses the ticks: the AP
+# tick runs every ten minutes on the :x0 minute, the hourly and day ticks on
+# the hour.
+
+[Unit]
+Description=Daily backup of the Sjantolin database
+
+[Timer]
+OnCalendar=*-*-* 04:35:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

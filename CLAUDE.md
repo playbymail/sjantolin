@@ -37,11 +37,17 @@ go run ./cmd/sjantolin -env agent bootstrap      # load shintolin.tsv and create
 go run ./cmd/sjantolin -env agent tick ap        # run one tick group (ap, hourly, or day)
 go run ./cmd/sjantolin -env agent admin set-dev Ecce # manage accounts (set-dev, unset-dev, change-password, grant-badge, grant-ap, ban, unban)
 go run ./cmd/sjantolin -env agent play -db :memory: -no-cheats scripts/dev-map.jsonl scripts/playthrough.jsonl # organic playthrough
+go run ./cmd/sjantolin -env agent backup tmp/backup.db # copy the database safely while serving
 go run ./cmd/sjantolin -env agent                # serve; always -env agent
 ```
 
 Both `go vet ./...` and `go test ./...` must pass before committing any change to Go code, `go.mod` or `go.sum`, and such a commit must also bump `version.go`.
 Build outputs and scratch files go under `tmp/` (create it with `mkdir -p tmp`), never the repository root.
+
+## Deployment
+
+`DEPLOY.md` describes the production server (sjantolin.pbbgaming.com) and `deploy/deploy.sh`, which builds, installs, and replaces the old Shintolin service there.
+Deploying changes a live server; run `deploy/deploy.sh` only when the user asks.
 
 ## The CoffeeScript original
 

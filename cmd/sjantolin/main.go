@@ -39,6 +39,7 @@ import (
 
 const (
 	ErrUnknownCommand = cerrs.Error("unknown command")
+	ErrNoBackupFile   = cerrs.Error("no backup file named")
 )
 
 // stdin is where play reads a script from when given no file or "-". Tests replace it.
@@ -71,6 +72,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stderr, "  tick       run one tick group (ap, hourly, or day)")
 		fmt.Fprintln(stderr, "  admin      manage player accounts (set-dev, unset-dev, change-password, grant-badge, grant-ap, ban, unban)")
 		fmt.Fprintln(stderr, "  play       run a script of game commands, printing JSON")
+		fmt.Fprintln(stderr, "  backup     copy the database to a new file, safely while the server runs")
 		fmt.Fprintln(stderr, "  version    print the version")
 		fmt.Fprintln(stderr, "\nflags:")
 		global.PrintDefaults()
@@ -122,6 +124,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			return fmt.Errorf("-env %q: %w", *env, err)
 		}
 		return play(ctx, rest, stdin, stdout, stderr)
+	case "backup":
+		if err := dotenv.Load(*env); err != nil {
+			return fmt.Errorf("-env %q: %w", *env, err)
+		}
+		return backup(ctx, rest, stdout, stderr)
 	default:
 		return fmt.Errorf("%q: %w", command, ErrUnknownCommand)
 	}
@@ -291,6 +298,46 @@ func bootstrap(ctx context.Context, args []string, stdout, stderr io.Writer) err
 	}
 	_, err = fmt.Fprintf(stdout, "bootstrapped %s: %d tiles loaded (admin %q id=%d created=%t)\n",
 		db, res.TilesLoaded, adminName, res.AdminID, res.AdminCreated)
+	return err
+}
+
+// backup writes a consistent copy of the database to a new file, without
+// stopping a server that is using it. deploy/backup.sh runs it daily.
+func backup(ctx context.Context, args []string, stdout, stderr io.Writer) (err error) {
+	var db string
+	fs := flag.NewFlagSet("sjantolin backup", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		fmt.Fprintln(stderr, "usage: sjantolin -env <environment> backup [-db path] <file>")
+		fs.PrintDefaults()
+	}
+	dbFlag(fs, &db)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return fmt.Errorf("backup: want one file to write: %w", ErrNoBackupFile)
+	}
+	dest := fs.Arg(0)
+	// Opening a missing database would create an empty one and back that up.
+	if db != store.Memory {
+		if _, err := os.Stat(db); err != nil {
+			return fmt.Errorf("backup: database: %w", err)
+		}
+	}
+	if _, err := os.Lstat(dest); err == nil {
+		return fmt.Errorf("backup %s: %w", dest, os.ErrExist)
+	}
+
+	st, err := store.Open(db)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, st.Close()) }()
+	if err := st.Backup(ctx, dest); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(stdout, "backed up %s to %s\n", db, dest)
 	return err
 }
 

@@ -51,6 +51,7 @@ sjantolin -env <env> bootstrap [-db path] [-map name-or-file]   # account from $
 sjantolin -env <env> tick [-db path] <ap|hourly|day>
 sjantolin -env <env> admin [-db path] <set-dev|unset-dev|change-password|grant-badge|grant-ap|ban|unban> ...
 sjantolin -env <env> play [-db path] [-seed n] [-now RFC3339] [-keep-going] [-no-cheats] [script ...]
+sjantolin -env <env> backup [-db path] <file>   # consistent copy, safe while the server runs
 ```
 
 ## Configuration
