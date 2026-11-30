@@ -65,10 +65,10 @@ type Region struct {
 // Skill is a learnable player skill.
 // Coffee: data/skills/*.coffee
 type Skill struct {
-	ID                       string
-	Name                     string
-	Description              string
-	WorkshopCarpentryHalfAP  bool // carpentry.coffee craft hook
+	ID                      string
+	Name                    string
+	Description             string
+	WorkshopCarpentryHalfAP bool // carpentry.coffee craft hook
 }
 
 // SkillTree is one of the four root categories in data/skills/_tree.txt.
@@ -257,12 +257,12 @@ type RecoverySpec struct {
 type BuildingEnterCostKind int
 
 const (
-	BuildingEnterCostNone BuildingEnterCostKind = iota
-	BuildingEnterCostFixedOne                   // cave, ruins
-	BuildingEnterCostTrail                      // -0.5 if leaving a trail, else 0
-	BuildingEnterCostWall                       // 4 from wall/gate/guardstand, else 49
-	BuildingEnterCostGate                       // 4 if same settlement or from wall/gate/guardstand, else 49
-	BuildingEnterCostGuardstand                 // 0 if same x,y (enter/exit), else 4
+	BuildingEnterCostNone       BuildingEnterCostKind = iota
+	BuildingEnterCostFixedOne                         // cave, ruins
+	BuildingEnterCostTrail                            // -0.5 if leaving a trail, else 0
+	BuildingEnterCostWall                             // 4 from wall/gate/guardstand, else 49
+	BuildingEnterCostGate                             // 4 if same settlement or from wall/gate/guardstand, else 49
+	BuildingEnterCostGuardstand                       // 0 if same x,y (enter/exit), else 4
 )
 
 // Building is a constructible or world structure definition.
@@ -377,12 +377,12 @@ func (c *Creature) IsHabitable(terrainTags []string) bool {
 type TerrainCostKind int
 
 const (
-	TerrainCostDefault TerrainCostKind = iota // no override (base cost)
-	TerrainCostFixed                          // FixedCost
-	TerrainCostSkill                          // SkillCost if has CostSkill, else NormalCost (ImpassableWithoutSkill => impassable)
-	TerrainCostFloodplain                     // 4 in Spring, 1 otherwise
-	TerrainCostHill                           // 0 if from_alt >= alt; 1 if mountaineering; else (alt-from_alt)*2 - 1
-	TerrainCostCliff                          // 0 if alt >= self.alt; 7 if mountaineering; else impassable (both enter & exit)
+	TerrainCostDefault    TerrainCostKind = iota // no override (base cost)
+	TerrainCostFixed                             // FixedCost
+	TerrainCostSkill                             // SkillCost if has CostSkill, else NormalCost (ImpassableWithoutSkill => impassable)
+	TerrainCostFloodplain                        // 4 in Spring, 1 otherwise
+	TerrainCostHill                              // 0 if from_alt >= alt; 1 if mountaineering; else (alt-from_alt)*2 - 1
+	TerrainCostCliff                             // 0 if alt >= self.alt; 7 if mountaineering; else impassable (both enter & exit)
 )
 
 // TerrainCostSpec captures a terrain's cost_to_enter / cost_to_exit logic.
@@ -417,12 +417,12 @@ type Terrain struct {
 	Recovery float64
 	Cost     TerrainCostSpec
 
-	SearchOdds               map[string]float64
-	SearchNoDiminishing      bool // lake_shore.coffee returns raw odds without define_loot_table
-	DigOdds                  map[string]float64
-	GrowTarget               string
-	GrowOdds                 map[Season]float64
-	ShrinkTarget             string
+	SearchOdds          map[string]float64
+	SearchNoDiminishing bool // lake_shore.coffee returns raw odds without define_loot_table
+	DigOdds             map[string]float64
+	GrowTarget          string
+	GrowOdds            map[Season]float64
+	ShrinkTarget        string
 }
 
 // HasTag reports whether the terrain carries tag.

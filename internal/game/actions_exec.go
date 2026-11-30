@@ -1185,10 +1185,10 @@ func (c *actionContext) execFill() error {
 // Coffee: commands/increase_overuse.coffee
 func (c *actionContext) execFieldSow() error {
 	const (
-		sowCount          = 10
-		sowAP             = 15
-		sowGrowth         = 1
-		sowOveruseTenths  = 120 // +12.0 overuse
+		sowCount         = 10
+		sowAP            = 15
+		sowGrowth        = 1
+		sowOveruseTenths = 120 // +12.0 overuse
 	)
 	it := c.d.Items[c.params.Item]
 	if it == nil || !it.HasTag("plantable") || c.inv[it.ID] <= sowCount {

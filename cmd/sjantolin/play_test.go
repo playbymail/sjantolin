@@ -369,10 +369,10 @@ func TestPlayMany(t *testing.T) {
 
 func TestPlainText(t *testing.T) {
 	for in, want := range map[string]string{
-		"":                                                         "",
-		"You head <b>North</b>.":                                   "You head North.",
-		"one<br>two<br />  three":                                  "one two three",
-		`<a href="/profile/alice">@Alice</a> &amp; Bram &lt;3`:     "@Alice & Bram <3",
+		"":                        "",
+		"You head <b>North</b>.":  "You head North.",
+		"one<br>two<br />  three": "one two three",
+		`<a href="/profile/alice">@Alice</a> &amp; Bram &lt;3`:        "@Alice & Bram <3",
 		`<div class="action">Hi!<div class="time">1s ago</div></div>`: "Hi!",
 	} {
 		if got := plainText(in); got != want {

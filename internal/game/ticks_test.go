@@ -557,7 +557,7 @@ func TestTickSpawnCreatures(t *testing.T) {
 		_ = tx.UpsertTile(0, 0, 0, "grassland_1", "latis_plains") // open
 		_ = tx.UpsertTile(1, 0, 0, "grassland_1", "latis_plains") // open, has building -> skip
 		_ = tx.SetTileBuilding(1, 0, 0, "hut", 50, false)
-		_ = tx.UpsertTile(2, 0, 0, "forest_2", "latis_plains") // trees
+		_ = tx.UpsertTile(2, 0, 0, "forest_2", "latis_plains")  // trees
 		_ = tx.UpsertTile(3, 0, 0, "grassland_1", "gods_glade") // no spawn table
 
 		spawned1, err := TickSpawnCreatures(tx, d, now, rng)

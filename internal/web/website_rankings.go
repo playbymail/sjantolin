@@ -22,15 +22,15 @@ type rankingRowView struct {
 	Rank int
 
 	// Player fields (when Type == "player")
-	Prefix          string
-	Name            string
-	Suffix          string
-	Slug            string
-	SettlementSlug  string
-	SettlementName  string
-	Recovering      bool
-	Dazed           bool
-	Banned          bool
+	Prefix         string
+	Name           string
+	Suffix         string
+	Slug           string
+	SettlementSlug string
+	SettlementName string
+	Recovering     bool
+	Dazed          bool
+	Banned         bool
 
 	// Settlement fields (when Type == "settlement")
 	LeaderSlug string

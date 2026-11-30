@@ -151,19 +151,19 @@ type chatMessageView struct {
 type gamePageData struct {
 	gameLayoutData
 
-	Time                   game.GameTime
-	SeasonLower            string
-	RegionName             string
-	CenterSettlement       *store.Settlement
-	TopStats               []topStatView
-	Grid                   [5][5]gridCellView
-	TerrainDescription     string
-	CenterPeople           []flavorPersonView
-	VisibleGroundItems     []flavorItemView
+	Time                       game.GameTime
+	SeasonLower                string
+	RegionName                 string
+	CenterSettlement           *store.Settlement
+	TopStats                   []topStatView
+	Grid                       [5][5]gridCellView
+	TerrainDescription         string
+	CenterPeople               []flavorPersonView
+	VisibleGroundItems         []flavorItemView
 	VisibleInventoryInBuilding bool
-	BuildingNameLower      string
-	Writing                string
-	ErrorMessage           string
+	BuildingNameLower          string
+	Writing                    string
+	ErrorMessage               string
 
 	BuildingHPBar *buildingHPBarView
 	OccupancyBar  *occupancyBarView

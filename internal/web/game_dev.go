@@ -24,20 +24,20 @@ type devSelectOption struct {
 
 type devPageData struct {
 	gameLayoutData
-	AddAP           int
-	AddHP           int
-	ShowDaze        bool
-	CenterTile      *store.Tile
-	CenterBuilding  *data.Building
-	Possessing      bool
-	Items           []devSelectOption
-	Quantities      []int
-	Buildings       []devSelectOption
-	Terrains        []devSelectOption
-	Regions         []devSelectOption
-	Creatures       []devSelectOption
-	Settlements     []*store.Settlement
-	ErrorMessage    string
+	AddAP          int
+	AddHP          int
+	ShowDaze       bool
+	CenterTile     *store.Tile
+	CenterBuilding *data.Building
+	Possessing     bool
+	Items          []devSelectOption
+	Quantities     []int
+	Buildings      []devSelectOption
+	Terrains       []devSelectOption
+	Regions        []devSelectOption
+	Creatures      []devSelectOption
+	Settlements    []*store.Settlement
+	ErrorMessage   string
 }
 
 func (s *server) requireDeveloper(w http.ResponseWriter, r *http.Request) (viewer, bool) {

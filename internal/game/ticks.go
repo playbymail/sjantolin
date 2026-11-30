@@ -31,21 +31,21 @@ var AllTickGroups = []string{TickAP, TickHourly, TickDay}
 const ErrUnknownTickGroup = cerrs.Error("unknown tick group")
 
 const (
-	apTickMinutes        = 10.0
-	maxAPMilli           = int(data.MaxAP * 1000)
-	drownDamage          = 5
-	provisionalPeriod    = 24 * time.Hour
-	fieldBaseGrowth      = 3
-	fieldWateredGrowth   = fieldBaseGrowth * 3
-	overuseDecayTenths   = 5 // 0.5 overuse per day
-	creaturesPerNTiles   = 100.0
-	foodRotChance        = 0.04
-	stormRegionChance    = 0.1
-	itemDecayChance      = 0.2
-	hungerActiveWindow   = 24 * time.Hour
-	hungerHPLoss         = 5
-	hungerMaxHPLoss      = 4
-	hungerMinMaxHP       = 10
+	apTickMinutes      = 10.0
+	maxAPMilli         = int(data.MaxAP * 1000)
+	drownDamage        = 5
+	provisionalPeriod  = 24 * time.Hour
+	fieldBaseGrowth    = 3
+	fieldWateredGrowth = fieldBaseGrowth * 3
+	overuseDecayTenths = 5 // 0.5 overuse per day
+	creaturesPerNTiles = 100.0
+	foodRotChance      = 0.04
+	stormRegionChance  = 0.1
+	itemDecayChance    = 0.2
+	hungerActiveWindow = 24 * time.Hour
+	hungerHPLoss       = 5
+	hungerMaxHPLoss    = 4
+	hungerMinMaxHP     = 10
 )
 
 // TickReport summarizes the work performed by one tick group execution.
