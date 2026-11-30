@@ -69,7 +69,7 @@ If a check was skipped or failed, say so.
 - **Every commit that changes Go code (including `go.mod` and `go.sum`) must bump the version in `version.go`.**
   Documentation-only commits are encouraged to bump it but are not required to.
 - Choose the bump by the change: patch for fixes, minor for new features, major for any breaking change.
-- Keep the `alpha` pre-release until the user says otherwise.
+- Releases carry no pre-release tag; don't add one unless the user asks.
 
 ### Tags
 
@@ -78,7 +78,7 @@ If a check was skipped or failed, say so.
 ## Git workflow
 
 - Commit directly to `main`.
-  No feature branches or pull requests while the project is in alpha; history is the recovery mechanism.
+  No feature branches or pull requests; history is the recovery mechanism.
 - Agents are authorized to commit and push each task to `origin` as it is completed, provided all checks pass and Go code changes include a version bump.
 - Never commit a `.local` environment file, a database, or anything under `tmp/`.
 - Agents are authorized to create GitHub labels as needed.
