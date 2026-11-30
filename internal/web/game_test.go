@@ -6,6 +6,7 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"math"
 	"net/http"
 	"strings"
 	"testing"
@@ -457,5 +458,89 @@ func TestFormattingHelpers(t *testing.T) {
 	}
 	if got := formatFromNow(now.Add(2*time.Hour), now); got != "in 2 hours" {
 		t.Errorf("formatFromNow(+2h) = %q", got)
+	}
+}
+
+func TestQuantityOptions(t *testing.T) {
+	for _, tc := range []struct {
+		n    int
+		want []int // tail of the list beyond the dense prefix; nil means seq1(n)
+	}{
+		{0, nil}, {1, nil}, {7, nil}, {100, nil},
+		{101, []int{101}},
+		{150, []int{150}},
+		{200, []int{200}},
+		{201, []int{200, 201}},
+		{1000, []int{200, 500, 1000}},
+		{1234, []int{200, 500, 1000, 1234}},
+	} {
+		got := quantityOptions(tc.n)
+		want := seq1(tc.n)
+		if tc.want != nil {
+			want = append(seq1(quantityOptionsDense), tc.want...)
+		}
+		if !slicesEqual(got, want) {
+			t.Errorf("quantityOptions(%d) = %v, want %v", tc.n, got, want)
+		}
+	}
+	for _, n := range []int{1 << 31, math.MaxInt} {
+		got := quantityOptions(n)
+		if len(got) > 160 {
+			t.Errorf("quantityOptions(%d) has %d entries, want at most 160", n, len(got))
+		}
+		if got[len(got)-1] != n {
+			t.Errorf("quantityOptions(%d) last = %d, want %d", n, got[len(got)-1], n)
+		}
+		for i := 1; i < len(got); i++ {
+			if got[i] <= got[i-1] {
+				t.Fatalf("quantityOptions(%d) not increasing at %d: %v", n, i, got[i-1:i+1])
+			}
+		}
+	}
+}
+
+func slicesEqual(a, b []int) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// TestGameViewHugeStackIsBounded covers issue #6: GET /game with a stack of
+// 2^31-1 items renders a bounded quantity dropdown.
+func TestGameViewHugeStackIsBounded(t *testing.T) {
+	env := newWebsiteTestEnv(t)
+	var aliceID int
+	err := env.store.Update(t.Context(), func(tx *store.Tx) error {
+		if err := tx.UpsertTile(10, 10, 0, "grassland_1", "westwood"); err != nil {
+			return err
+		}
+		var err error
+		aliceID, err = tx.CreateCharacter(store.NewCharacter{
+			Slug: "alice", Name: "Alice", Email: "alice@example.com", X: 10, Y: 10, Z: 0, Now: env.now,
+		})
+		if err != nil {
+			return err
+		}
+		return tx.AddCharacterItem(aliceID, "log", math.MaxInt32)
+	})
+	if err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	rec := getWithCookies(env.handler, "/game", loginTestCookie(t, env, aliceID, false))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /game = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, `<option value="2147483647">2147483647x</option>`) {
+		t.Error("drop dropdown is missing the full-stack option")
+	}
+	if n := strings.Count(body, "x</option>"); n > 200 {
+		t.Errorf("GET /game rendered %d quantity options, want at most 200", n)
 	}
 }

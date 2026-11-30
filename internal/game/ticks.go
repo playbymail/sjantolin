@@ -915,7 +915,32 @@ func TickHunger(tx *store.Tx, d *data.Data, now time.Time, rng *Rand) (autoAte, 
 	return autoAte, hungered, nil
 }
 
+// binomialExactLimit is the largest trial count binomialRoll simulates one
+// unit at a time. Above it, the normal approximation is used so the cost of a
+// roll does not grow with the stack size (issue #8).
+const binomialExactLimit = 1000
+
+// binomialRoll returns the number of successes in trials independent trials
+// that each succeed with the given probability. Stacks up to
+// binomialExactLimit roll each unit, as bin/tick_day did; larger stacks draw
+// from the normal approximation N(np, np(1-p)), rounded and clamped to
+// [0, trials], in constant time.
+//
+// Coffee: bin/tick_day/rot_food
 func binomialRoll(rng *Rand, trials int, probability float64) int {
+	if trials <= 0 || probability <= 0 {
+		return 0
+	}
+	if probability >= 1 {
+		return trials
+	}
+	if trials > binomialExactLimit {
+		n := float64(trials)
+		mean := n * probability
+		sd := math.Sqrt(mean * (1 - probability))
+		k := math.Round(mean + sd*rng.NormFloat64())
+		return int(min(max(k, 0), n))
+	}
 	successes := 0
 	for range trials {
 		if rng.Float64() < probability {

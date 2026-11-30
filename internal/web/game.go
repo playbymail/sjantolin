@@ -430,16 +430,16 @@ func (s *server) buildGamePageData(gv *game.GameView, v viewer, errMsg string) g
 	// Quantity dropdown sequences.
 	var giveBuildingCounts, takeBuildingCounts, givePlayerCounts, dropCounts []int
 	if gv.Actions.GiveBuilding != nil && gv.Actions.GiveBuilding.MaxCount > 1 {
-		giveBuildingCounts = seq1(gv.Actions.GiveBuilding.MaxCount)
+		giveBuildingCounts = quantityOptions(gv.Actions.GiveBuilding.MaxCount)
 	}
 	if gv.Actions.TakeBuilding != nil && gv.Actions.TakeBuilding.MaxCount > 1 {
-		takeBuildingCounts = seq1(gv.Actions.TakeBuilding.MaxCount)
+		takeBuildingCounts = quantityOptions(gv.Actions.TakeBuilding.MaxCount)
 	}
 	if gv.Actions.GivePlayer != nil && gv.Actions.GivePlayer.MaxCount > 1 {
-		givePlayerCounts = seq1(gv.Actions.GivePlayer.MaxCount)
+		givePlayerCounts = quantityOptions(gv.Actions.GivePlayer.MaxCount)
 	}
 	if gv.Actions.Drop != nil && gv.Actions.Drop.MaxCount > 1 {
-		dropCounts = seq1(gv.Actions.Drop.MaxCount)
+		dropCounts = quantityOptions(gv.Actions.Drop.MaxCount)
 	}
 
 	// Revive self countdown fields.
@@ -759,6 +759,33 @@ func listPrefix(i, total int) string {
 		return ", and "
 	}
 	return ", "
+}
+
+// quantityOptionsDense is how many consecutive counts (1, 2, ..., N)
+// quantityOptions lists before it switches to coarser steps.
+const quantityOptionsDense = 100
+
+// quantityOptions returns the counts offered in a quantity dropdown for a
+// stack of n items: every count from 1 to 100, then 1-2-5 steps (200, 500,
+// 1000, ...) below n, then n itself. The CoffeeScript listed every count up
+// to n, so a huge stack made /game render millions of <option>s (issue #6);
+// this list never has more than about 160 entries.
+func quantityOptions(n int) []int {
+	if n <= quantityOptionsDense {
+		return seq1(max(n, 0))
+	}
+	out := seq1(quantityOptionsDense)
+	for step := quantityOptionsDense; step < n; {
+		for _, mul := range [...]int{2, 5, 10} {
+			v := step * mul
+			if v/mul != step || v >= n {
+				return append(out, n)
+			}
+			out = append(out, v)
+		}
+		step *= 10
+	}
+	return append(out, n)
 }
 
 func seq1(n int) []int {

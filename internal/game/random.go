@@ -42,6 +42,14 @@ func (r *Rand) Float64() float64 {
 	return r.rng.Float64()
 }
 
+// NormFloat64 returns a normally distributed float with mean 0 and
+// standard deviation 1.
+func (r *Rand) NormFloat64() float64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.rng.NormFloat64()
+}
+
 // IntN returns a pseudo-random int in [0, n).
 func (r *Rand) IntN(n int) int {
 	r.mu.Lock()

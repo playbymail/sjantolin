@@ -5,7 +5,9 @@ package game
 
 import (
 	"errors"
+	"net"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/playbymail/sjantolin/internal/data"
@@ -61,7 +63,70 @@ func ValidateHTTPURL(raw string) (string, error) {
 	if (scheme != "http" && scheme != "https") || u.Host == "" {
 		return "", userError("URL must start with http:// or https://.")
 	}
+	if !validURLHost(u.Host) {
+		return "", userError("Invalid URL host.")
+	}
 	return trimmed, nil
+}
+
+// validURLHost reports whether host (a URL's Host field) is a plausible
+// hostname, IPv4 address, or bracketed IPv6 literal, with an optional
+// numeric port.
+func validURLHost(host string) bool {
+	name, port := host, ""
+	if strings.HasPrefix(host, "[") {
+		end := strings.IndexByte(host, ']')
+		if end < 0 {
+			return false
+		}
+		literal := host[1:end]
+		if !strings.Contains(literal, ":") || net.ParseIP(literal) == nil {
+			return false
+		}
+		rest := host[end+1:]
+		if rest != "" {
+			if !strings.HasPrefix(rest, ":") {
+				return false
+			}
+			port = rest[1:]
+			if port == "" {
+				return false
+			}
+		}
+		return validURLPort(port)
+	}
+	if i := strings.LastIndexByte(host, ':'); i >= 0 {
+		name, port = host[:i], host[i+1:]
+		if port == "" || !validURLPort(port) {
+			return false
+		}
+	}
+	if name == "" || len(name) > 253 {
+		return false
+	}
+	for label := range strings.SplitSeq(strings.TrimSuffix(name, "."), ".") {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			if !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || c == '-') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func validURLPort(port string) bool {
+	if port == "" {
+		return true
+	}
+	if len(port) > 5 {
+		return false
+	}
+	n, err := strconv.Atoi(port)
+	return err == nil && n >= 1 && n <= 65535 && strings.Trim(port, "0123456789") == ""
 }
 
 // LoadProfileView loads a player's profile data by slug.

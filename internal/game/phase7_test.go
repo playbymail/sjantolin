@@ -28,6 +28,25 @@ func TestValidateHTTPURL(t *testing.T) {
 		{"data:text/html,<script>", false, ""},
 		{"ftp://example.com/file", false, ""},
 		{"/relative/path.png", false, ""},
+		{"https://example.com:8443/x", true, "https://example.com:8443/x"},
+		{"http://127.0.0.1/x", true, "http://127.0.0.1/x"},
+		{"http://[::1]:8080/x", true, "http://[::1]:8080/x"},
+		{"http://example.com./x", true, "http://example.com./x"},
+		{"http://user@example.com/x", true, "http://user@example.com/x"},
+		// Issue #7: hosts no real hostname can contain.
+		{`http://"`, false, ""},
+		{"http://<script>", false, ""},
+		{`https://"onerror="alert(1)`, false, ""},
+		{"http://a'b", false, ""},
+		{"http://%3Cx%3E/", false, ""},
+		{"http://a_b.com/", false, ""},
+		{"http://-a.com/", false, ""},
+		{"http://a..com/", false, ""},
+		{"http://example.com:/", false, ""},
+		{"http://example.com:99999/", false, ""},
+		{"http://example.com:+80/", false, ""},
+		{"http://[1.2.3.4]/", false, ""},
+		{"http://[::1]x/", false, ""},
 	} {
 		got, err := ValidateHTTPURL(tc.in)
 		if tc.wantOK && err != nil {
@@ -504,5 +523,45 @@ func TestDevAndManageAndAdminHelpers(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("verify: %v", err)
+	}
+}
+
+func TestDevMaterializeItemRejectsHugeQuantity(t *testing.T) {
+	d, err := data.Load()
+	if err != nil {
+		t.Fatalf("data.Load: %v", err)
+	}
+	st, err := store.Open(store.Memory)
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	if err := st.InitSchema(t.Context()); err != nil {
+		t.Fatalf("InitSchema: %v", err)
+	}
+	now := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
+	err = st.Update(t.Context(), func(tx *store.Tx) error {
+		id, err := tx.CreateCharacter(store.NewCharacter{Slug: "dev", Name: "Dev", Email: "dev@example.com", Now: now})
+		if err != nil {
+			return err
+		}
+		if err := DevMaterializeItem(tx, d, id, "log", MaxMaterializeQuantity); err != nil {
+			t.Errorf("materialize %d: %v", MaxMaterializeQuantity, err)
+		}
+		err = DevMaterializeItem(tx, d, id, "log", MaxMaterializeQuantity+1)
+		if _, ok := AsUserError(err); !ok {
+			t.Errorf("materialize %d: err = %v, want user error", MaxMaterializeQuantity+1, err)
+		}
+		items, err := tx.CharacterItems(id)
+		if err != nil {
+			return err
+		}
+		if len(items) != 1 || items[0].Count != MaxMaterializeQuantity {
+			t.Errorf("items = %+v, want one stack of %d", items, MaxMaterializeQuantity)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

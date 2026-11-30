@@ -6,6 +6,7 @@ package game
 import (
 	"context"
 	"errors"
+	"math"
 	"testing"
 	"time"
 
@@ -930,5 +931,87 @@ func TestRunTickDispatch(t *testing.T) {
 	_, err := RunTick(context.Background(), st, d, now, NewRand(1), "weekly")
 	if !errors.Is(err, ErrUnknownTickGroup) {
 		t.Errorf("RunTick(weekly) err = %v, want ErrUnknownTickGroup", err)
+	}
+}
+
+func TestBinomialRollBounds(t *testing.T) {
+	rng := NewRand(1)
+	for _, tc := range []struct {
+		trials int
+		p      float64
+	}{
+		{0, 0.5}, {-3, 0.5}, {10, 0}, {10, 1}, {1, 0.04}, {1000, 0.04}, {1001, 0.04}, {math.MaxInt32, 0.2},
+	} {
+		for range 50 {
+			got := binomialRoll(rng, tc.trials, tc.p)
+			if got < 0 || got > max(tc.trials, 0) {
+				t.Fatalf("binomialRoll(%d, %v) = %d, out of range", tc.trials, tc.p, got)
+			}
+		}
+	}
+	if got := binomialRoll(rng, 10, 1); got != 10 {
+		t.Errorf("binomialRoll(10, 1) = %d, want 10", got)
+	}
+}
+
+// TestBinomialRollLargeStackIsFastAndUnbiased covers issue #8: a stack of
+// 2^31-1 units must be rolled in constant time, with the binomial mean and
+// spread preserved.
+func TestBinomialRollLargeStackIsFastAndUnbiased(t *testing.T) {
+	rng := NewRand(42)
+	const trials = math.MaxInt32
+	const rolls = 2000
+	start := time.Now()
+	var sum, sumSq float64
+	for range rolls {
+		k := float64(binomialRoll(rng, trials, foodRotChance))
+		sum += k
+		sumSq += k * k
+	}
+	if el := time.Since(start); el > time.Second {
+		t.Fatalf("%d rolls of %d trials took %v", rolls, trials, el)
+	}
+	wantMean := trials * foodRotChance
+	wantSD := math.Sqrt(wantMean * (1 - foodRotChance))
+	mean := sum / rolls
+	sd := math.Sqrt(sumSq/rolls - mean*mean)
+	if math.Abs(mean-wantMean) > 5*wantSD/math.Sqrt(rolls) {
+		t.Errorf("mean = %v, want %v ± %v", mean, wantMean, 5*wantSD/math.Sqrt(rolls))
+	}
+	if sd < 0.9*wantSD || sd > 1.1*wantSD {
+		t.Errorf("sd = %v, want about %v", sd, wantSD)
+	}
+}
+
+// TestTickDayHugeStack is the issue #8 reproduction: a day tick over a
+// materialized stack of 2^31-1 food items must finish promptly.
+func TestTickDayHugeStack(t *testing.T) {
+	st, d := openTickTestEnv(t)
+	now := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+	done := make(chan error, 1)
+	go func() {
+		done <- st.Update(context.Background(), func(tx *store.Tx) error {
+			_ = tx.UpsertTile(0, 0, 0, "grassland_1", "")
+			pid := mustCreatePlayer(t, tx, "Hoarder", 0, 0, 0, now).ID
+			if err := tx.AddCharacterItem(pid, "bread", math.MaxInt32); err != nil {
+				return err
+			}
+			if err := tx.AddTileItem(0, 0, 0, "meat_raw", math.MaxInt32); err != nil {
+				return err
+			}
+			if _, err := TickRotFood(tx, d, NewRand(7)); err != nil {
+				return err
+			}
+			_, err := TickDecayDroppedItems(tx, d, NewRand(7))
+			return err
+		})
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("day tick rot/decay over a 2^31-1 stack did not finish within 10s")
 	}
 }

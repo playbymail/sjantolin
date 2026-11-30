@@ -294,6 +294,11 @@ func ManagePaintTile(tx *store.Tx, d *data.Data, x, y int, terrainID, regionID s
 	return false, nil
 }
 
+// MaxMaterializeQuantity is the largest stack DevMaterializeItem creates in
+// one call. The CoffeeScript had no limit; an unbounded quantity let one
+// request create stacks large enough to stall page renders (issue #6).
+const MaxMaterializeQuantity = 10000
+
 // DevMaterializeItem adds quantity of itemID to charID's inventory.
 //
 // Coffee: apps/game/routes/dev.coffee
@@ -303,6 +308,9 @@ func DevMaterializeItem(tx *store.Tx, d *data.Data, charID int, itemID string, q
 	}
 	if quantity <= 0 {
 		quantity = 1
+	}
+	if quantity > MaxMaterializeQuantity {
+		return userErrorf("Quantity must be at most %d.", MaxMaterializeQuantity)
 	}
 	return tx.AddCharacterItem(charID, itemID, quantity)
 }

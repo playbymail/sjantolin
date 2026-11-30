@@ -11,7 +11,7 @@ var (
 	version = semver.Version{
 		Major:      0,
 		Minor:      9,
-		Patch:      6,
+		Patch:      7,
 		PreRelease: "alpha",
 	}
 )

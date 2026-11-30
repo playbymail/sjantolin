@@ -55,8 +55,9 @@ func FuzzValidateHTTPURL(f *testing.F) {
 		if (sch != "http" && sch != "https") || u.Host == "" {
 			t.Fatalf("accepted %q: scheme %q host %q", out, u.Scheme, u.Host)
 		}
-		// Hosts with quotes or angle brackets are accepted (issue #7);
-		// html/template escapes them, so only parseability is checked here.
+		if strings.ContainsAny(u.Host, "\"'<> ") {
+			t.Fatalf("accepted %q with unsafe host %q", out, u.Host)
+		}
 	})
 }
 

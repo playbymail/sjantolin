@@ -496,11 +496,6 @@ func runFuzzEngine(t *testing.T, input []byte) {
 			w.step(fmt.Sprintf("dev %d op%d item=%q qty=%d bld=%q xyz=%d,%d,%d cr=%q terr=%q reg=%q target=%q", actor, sub, item, qty, bld, x, y, z, cr, terr, reg, target), func(tx *store.Tx) error {
 				switch sub {
 				case 0:
-					// Huge stacks make the day tick loop per item (#8); keep
-					// them bounded so fuzzing explores other paths.
-					if qty > 1000 {
-						qty %= 1000
-					}
 					return DevMaterializeItem(tx, d, actor, item, qty)
 				case 1:
 					return DevConstructBuilding(tx, d, actor, bld)
