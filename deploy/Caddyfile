@@ -32,10 +32,3 @@ sjantolin.pbbgaming.com {
 
 	reverse_proxy 127.0.0.1:8080
 }
-
-# Sjantolin replaced Shintolin on this server. Send its old players to the
-# new site. The redirect is temporary (302), so browsers do not remember it if
-# this name is ever used for something else.
-shintolin.pbbgaming.com {
-	redir https://sjantolin.pbbgaming.com{uri}
-}

@@ -2,7 +2,7 @@
 
 The game runs at <https://sjantolin.pbbgaming.com> on a DigitalOcean droplet running Ubuntu 24.04 on x86_64.
 `ssh root@sjantolin.pbbgaming.com` logs in as root.
-The same droplet used to run Shintolin (`../shintolin`) at <https://shintolin.pbbgaming.com>; Sjantolin replaces it, and that name now redirects to the new one.
+The same droplet used to run Shintolin (`../shintolin`) at <https://shintolin.pbbgaming.com>; Sjantolin replaced it; that name no longer has a DNS record, and Caddy no longer serves it.
 
 ## First deploy
 
