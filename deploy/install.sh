@@ -30,6 +30,10 @@ id sjantolin >/dev/null 2>&1 ||
 install -d -o root -g sjantolin -m 0750 /opt/sjantolin /opt/sjantolin/scripts
 install -d -o sjantolin -g sjantolin -m 0750 /var/lib/sjantolin
 install -o root -g sjantolin -m 0750 sjantolin /opt/sjantolin/sjantolin.new
+# Keep the build this replaces, to go back to if the new one does not start.
+if [[ -e /opt/sjantolin/sjantolin ]]; then
+	cp -p /opt/sjantolin/sjantolin /opt/sjantolin/sjantolin.prev
+fi
 mv -f /opt/sjantolin/sjantolin.new /opt/sjantolin/sjantolin
 install -o root -g sjantolin -m 0750 backup.sh /opt/sjantolin/backup.sh
 install -o root -g sjantolin -m 0640 .env.production /opt/sjantolin/.env.production
@@ -64,37 +68,30 @@ if $first_deploy; then
 fi
 
 systemctl daemon-reload
-
-# Sjantolin replaces Shintolin, which listens on the same port. Its files
-# and database stay in /opt/shintolin and /var/lib/shintolin.
-old_was_active=false
-systemctl is-active --quiet shintolin.service && old_was_active=true
-for unit in shintolin.service shintolin-backup.timer; do
-	if systemctl cat "$unit" >/dev/null 2>&1; then
-		systemctl disable --now --quiet "$unit"
-		echo "stopped and disabled $unit"
-	fi
-done
-
 systemctl enable --quiet sjantolin sjantolin-backup.timer
 systemctl restart sjantolin
 systemctl restart sjantolin-backup.timer
 
-healthy=false
-for _ in $(seq 1 20); do
-	if curl -fsS -o /dev/null http://127.0.0.1:8080/healthz; then
-		healthy=true
-		break
-	fi
-	sleep 0.5
-done
-if ! $healthy; then
+# healthy waits up to ten seconds for the game to answer.
+healthy() {
+	for _ in $(seq 1 20); do
+		curl -fs -o /dev/null http://127.0.0.1:8080/healthz && return 0
+		sleep 0.5
+	done
+	return 1
+}
+
+if ! healthy; then
 	echo "the game did not answer on 127.0.0.1:8080" >&2
 	journalctl -u sjantolin -n 20 --no-pager >&2
-	if $old_was_active; then
-		systemctl disable --now --quiet sjantolin sjantolin-backup.timer
-		systemctl enable --now --quiet shintolin.service shintolin-backup.timer
-		echo "started shintolin again; Caddy was not changed" >&2
+	if [[ -e /opt/sjantolin/sjantolin.prev ]]; then
+		mv -f /opt/sjantolin/sjantolin.prev /opt/sjantolin/sjantolin
+		systemctl restart sjantolin
+		if healthy; then
+			echo "restored the previous build, $(/opt/sjantolin/sjantolin version); Caddy was not changed" >&2
+		else
+			echo "the previous build does not answer either" >&2
+		fi
 	fi
 	exit 1
 fi

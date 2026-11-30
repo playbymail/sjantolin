@@ -1,11 +1,10 @@
 # A stand-in for the production droplet, for deploy/test-install.sh: Ubuntu
-# 24.04 booted with systemd, Caddy installed, and a fake old Shintolin game
-# holding 127.0.0.1:8080 with its backup timer, as on the real server.
+# 24.04 booted with systemd, with Caddy installed.
 FROM ubuntu:24.04
 
 RUN apt-get update && \
 	DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-		systemd systemd-sysv caddy curl python3 sqlite3 ca-certificates && \
+		systemd systemd-sysv caddy curl sqlite3 ca-certificates && \
 	rm -rf /var/lib/apt/lists/*
 
 # The real caddy.service would ask Let's Encrypt for certificates for the
@@ -19,18 +18,7 @@ RUN printf '%s\n' \
 	'[Install]' 'WantedBy=multi-user.target' \
 	>/etc/systemd/system/caddy.service
 
-# The old game: something listening on 127.0.0.1:8080, and a backup timer.
-RUN printf '%s\n' \
-	'[Unit]' 'Description=Old Shintolin stand-in' \
-	'[Service]' 'ExecStart=/usr/bin/python3 -m http.server 8080 --bind 127.0.0.1 --directory /srv' \
-	'[Install]' 'WantedBy=multi-user.target' \
-	>/etc/systemd/system/shintolin.service && \
-	printf '%s\n' '[Service]' 'Type=oneshot' 'ExecStart=/bin/true' \
-	>/etc/systemd/system/shintolin-backup.service && \
-	printf '%s\n' '[Timer]' 'OnCalendar=*-*-* 04:30:00 UTC' '[Install]' 'WantedBy=timers.target' \
-	>/etc/systemd/system/shintolin-backup.timer && \
-	printf '%s\n' 'shintolin.pbbgaming.com {' '	reverse_proxy 127.0.0.1:8080' '}' >/etc/caddy/Caddyfile && \
-	systemctl enable caddy shintolin shintolin-backup.timer
+RUN systemctl enable caddy
 
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]

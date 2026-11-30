@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Builds Sjantolin for Linux on this machine and installs it on the server,
-# where it replaces the old Shintolin game.
+# Builds Sjantolin for Linux on this machine and installs it on the server.
 #
 #   deploy/deploy.sh [host]        # host defaults to sjantolin.pbbgaming.com
 #
@@ -14,10 +13,8 @@
 # commands from scripts/dev-map.jsonl extend the map. It never touches an
 # existing database. See DEPLOY.md.
 #
-# It also stops and disables the old shintolin service and its backup timer,
-# which held 127.0.0.1:8080. Their files and data are left in place. If the
-# new game does not come up on a deploy that stopped the old one, the old one
-# is started again.
+# If the new build does not answer, the build it replaced is put back and
+# started again, Caddy is left as it was, and the deploy fails.
 set -euo pipefail
 
 HOST=${1:-sjantolin.pbbgaming.com}

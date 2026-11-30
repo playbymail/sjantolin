@@ -46,7 +46,7 @@ Build outputs and scratch files go under `tmp/` (create it with `mkdir -p tmp`),
 
 ## Deployment
 
-`DEPLOY.md` describes the production server (sjantolin.pbbgaming.com) and `deploy/deploy.sh`, which builds, installs, and replaces the old Shintolin service there.
+`DEPLOY.md` describes the production server (sjantolin.pbbgaming.com) and `deploy/deploy.sh`, which builds and installs the game there.
 Deploying changes a live server; run `deploy/deploy.sh` only when the user asks.
 
 ## The CoffeeScript original

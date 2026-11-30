@@ -2,7 +2,6 @@
 
 The game runs at <https://sjantolin.pbbgaming.com> on a DigitalOcean droplet running Ubuntu 24.04 on x86_64.
 `ssh root@sjantolin.pbbgaming.com` logs in as root.
-The same droplet used to run Shintolin (`../shintolin`) at <https://shintolin.pbbgaming.com>; Sjantolin replaced it; that name no longer has a DNS record, and Caddy no longer serves it.
 
 ## First deploy
 
@@ -41,8 +40,8 @@ On the first deploy, when there is no database, it builds the world in `/var/lib
 `sjantolin bootstrap` loads the embedded map and creates the developer account, then `play` runs the paint commands of `scripts/dev-map.jsonl` (without its `bootstrap` line, which would create the `Ecce` test account) to extend the map to 6,180 tiles.
 It never touches a database that exists.
 
-Every deploy stops and disables `shintolin.service` and `shintolin-backup.timer` if they are there, because Shintolin listens on the same port.
-If the new game then fails to answer, the deploy starts Shintolin again, leaves Caddy as it was, and exits with an error.
+Each deploy keeps the binary it replaces as `/opt/sjantolin/sjantolin.prev`.
+If the new build does not answer within ten seconds, the deploy puts that one back and starts it, leaves Caddy as it was, and exits with an error.
 
 ## Testing the deploy without the server
 
@@ -50,20 +49,19 @@ If the new game then fails to answer, the deploy starts Shintolin again, leaves 
 deploy/test-install.sh
 ```
 
-It runs `install.sh` in a local container that stands in for the droplet (`deploy/container/Containerfile`: Ubuntu 24.04 booted with systemd, a fake Shintolin on `127.0.0.1:8080` with its backup timer, and a stub Caddy that only records reloads, so nothing asks Let's Encrypt for certificates).
-It checks a refused first deploy, a first deploy, a repeat deploy, and the rollback to Shintolin when the new game does not start, printing one `PASS` or `FAIL` line per check.
+It runs `install.sh` in a local container that stands in for the droplet (`deploy/container/Containerfile`: Ubuntu 24.04 booted with systemd, with a stub Caddy that only records reloads, so nothing asks Let's Encrypt for certificates).
+It checks a refused first deploy, a first deploy, a repeat deploy, and the rollback to the previous build when a new one does not start, printing one `PASS` or `FAIL` line per check.
 It needs Apple's `container` CLI and talks to no server. Run it after changing anything under `deploy/`.
 
 ## On the server
 
 | What | Where |
 |------|-------|
-| The binary, `backup.sh`, `.env.production`, `.env.production.local`, and the map script | `/opt/sjantolin`, owned by root, readable by the `sjantolin` group |
+| The binary (and `sjantolin.prev`, the one before it), `backup.sh`, `.env.production`, `.env.production.local`, and the map script | `/opt/sjantolin`, owned by root, readable by the `sjantolin` group |
 | The database, and the daily backups | `/var/lib/sjantolin/sjantolin.db`, `/var/lib/sjantolin/backups/`, owned by `sjantolin` |
 | The game | `sjantolin.service`, run as the `sjantolin` user; it also runs the ticks |
 | The backups | `sjantolin-backup.timer`, daily at 04:35 UTC, keeping 14 days |
 | Caddy | the Ubuntu package from Caddy's apt repository; `/etc/caddy/Caddyfile` is `deploy/Caddyfile` |
-| The old game | `/opt/shintolin` and `/var/lib/shintolin`, untouched; its services are disabled |
 
 The game listens on `127.0.0.1:8080` only, and Caddy serves it on ports 80 and 443 with certificates it gets and renews itself.
 It must stay on loopback: `SJANTOLIN_TRUST_PROXY` makes the game believe the client address in `X-Forwarded-For`, which only Caddy may set.
@@ -118,12 +116,3 @@ systemctl start sjantolin
 ```
 
 The ticks that fell due while the game was down run once when it starts.
-
-## Going back to Shintolin
-
-```sh
-systemctl disable --now sjantolin sjantolin-backup.timer
-cp /etc/caddy/Caddyfile.<timestamp> /etc/caddy/Caddyfile   # the one the first deploy replaced
-systemctl reload caddy
-systemctl enable --now shintolin shintolin-backup.timer
-```
