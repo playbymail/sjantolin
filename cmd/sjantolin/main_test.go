@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/playbymail/sjantolin"
 	"github.com/playbymail/sjantolin/internal/dotenv"
 	"github.com/playbymail/sjantolin/internal/game"
+	"github.com/playbymail/sjantolin/internal/store"
 )
 
 // syncBuffer is a bytes.Buffer that the server goroutine can write to while
@@ -140,15 +142,72 @@ func TestInitDB(t *testing.T) {
 	}
 }
 
+// setBootstrapEnv sets the bootstrap account variables for one test.
+func setBootstrapEnv(t *testing.T, account, email, secret string) {
+	t.Helper()
+	t.Setenv(envBootstrapAccount, account)
+	t.Setenv(envBootstrapEmail, email)
+	t.Setenv(envBootstrapSecret, secret)
+}
+
 func TestBootstrap(t *testing.T) {
+	setBootstrapEnv(t, "Founder", "founder@example.com", "correct horse battery")
 	db := filepath.Join(t.TempDir(), "world.db")
 	args := []string{"-env", "test", "bootstrap", "-db", db}
 	var stdout bytes.Buffer
 	if err := run(t.Context(), args, &stdout, io.Discard); err != nil {
 		t.Fatalf("bootstrap: %v", err)
 	}
-	if !strings.Contains(stdout.String(), "4466 tiles") || !strings.Contains(stdout.String(), "created=true") {
-		t.Errorf("stdout = %q, want 4466 tiles and created=true", stdout.String())
+	if !strings.Contains(stdout.String(), "4466 tiles") || !strings.Contains(stdout.String(), "created=true") ||
+		!strings.Contains(stdout.String(), `"Founder"`) {
+		t.Errorf("stdout = %q, want 4466 tiles, Founder, and created=true", stdout.String())
+	}
+
+	st, err := store.Open(db)
+	if err != nil {
+		t.Fatalf("store.Open: %v", err)
+	}
+	defer func() { _ = st.Close() }()
+	err = st.View(t.Context(), func(tx *store.Tx) error {
+		if _, err := tx.CharacterByName("Ecce"); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("CharacterByName(Ecce) err = %v, want ErrNotFound", err)
+		}
+		_, err := game.Authorize(tx, "founder@example.com", "correct horse battery")
+		return err
+	})
+	if err != nil {
+		t.Fatalf("authorize bootstrap account: %v", err)
+	}
+}
+
+// TestBootstrapAccountFromEnvironmentOnly checks that bootstrap refuses to run
+// without the account variables, rejects a short secret, and no longer accepts
+// the account on the command line.
+func TestBootstrapAccountFromEnvironmentOnly(t *testing.T) {
+	for _, tc := range []struct {
+		name                   string
+		account, email, secret string
+		extraArgs              []string
+		want                   string
+	}{
+		{name: "no account", email: "founder@example.com", secret: "correct horse battery", want: envBootstrapAccount},
+		{name: "no email", account: "Founder", secret: "correct horse battery", want: envBootstrapEmail},
+		{name: "no secret", account: "Founder", email: "founder@example.com", want: envBootstrapSecret},
+		{name: "short secret", account: "Founder", email: "founder@example.com", secret: "password", want: "at least 12 characters"},
+		{name: "admin flag", account: "Founder", email: "founder@example.com", secret: "correct horse battery",
+			extraArgs: []string{"-admin", "Ecce"}, want: "flag provided but not defined"},
+		{name: "password flag", account: "Founder", email: "founder@example.com", secret: "correct horse battery",
+			extraArgs: []string{"-password", "password"}, want: "flag provided but not defined"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setBootstrapEnv(t, tc.account, tc.email, tc.secret)
+			db := filepath.Join(t.TempDir(), "world.db")
+			args := append([]string{"-env", "test", "bootstrap", "-db", db}, tc.extraArgs...)
+			err := run(t.Context(), args, io.Discard, io.Discard)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("bootstrap err = %v, want it to mention %q", err, tc.want)
+			}
+		})
 	}
 }
 
@@ -262,8 +321,9 @@ func TestServe(t *testing.T) {
 func TestAdminSubcommands(t *testing.T) {
 	dbPath := filepath.Join(t.TempDir(), "admin.db")
 
+	setBootstrapEnv(t, "Ecce", "ecce@example.com", "initial-password")
 	if err := run(t.Context(), []string{
-		"-env", "test", "bootstrap", "-db", dbPath, "-admin", "Ecce", "-email", "ecce@example.com", "-password", "initpw",
+		"-env", "test", "bootstrap", "-db", dbPath,
 	}, io.Discard, io.Discard); err != nil {
 		t.Fatalf("bootstrap: %v", err)
 	}
@@ -311,5 +371,23 @@ func TestPlayCommand(t *testing.T) {
 	}
 	if !strings.Contains(stdout.String(), `"ok":true`) {
 		t.Errorf("stdout = %q, want JSON result with ok:true", stdout.String())
+	}
+}
+
+func TestIsLoopback(t *testing.T) {
+	for _, tc := range []struct {
+		addr net.Addr
+		want bool
+	}{
+		{&net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8080}, true},
+		{&net.TCPAddr{IP: net.IPv6loopback, Port: 8080}, true},
+		{&net.TCPAddr{IP: net.IPv4zero, Port: 8080}, false},
+		{&net.TCPAddr{IP: net.IPv6unspecified, Port: 8080}, false},
+		{&net.TCPAddr{IP: net.IPv4(203, 0, 113, 5), Port: 8080}, false},
+		{&net.UnixAddr{Name: "/tmp/s", Net: "unix"}, false},
+	} {
+		if got := isLoopback(tc.addr); got != tc.want {
+			t.Errorf("isLoopback(%v) = %t, want %t", tc.addr, got, tc.want)
+		}
 	}
 }

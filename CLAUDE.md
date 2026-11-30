@@ -33,7 +33,7 @@ go test ./internal/dotenv -run TestName          # a single test
 go test ./internal/game -run '^$' -fuzz '^FuzzEngine$' -fuzztime 10m -fuzzminimizetime 5s # fuzz the engine (also FuzzSlugify, FuzzValidateHTTPURL, FuzzDecodeMessagePayload; FuzzRenderMarkdown in ./internal/web; FuzzPlay in ./cmd/sjantolin)
 go run ./cmd/sjantolin version                   # print version (needs no -env)
 go run ./cmd/sjantolin -env agent initdb         # create database tables; safe to repeat
-go run ./cmd/sjantolin -env agent bootstrap      # load shintolin.tsv and create admin Ecce
+go run ./cmd/sjantolin -env agent bootstrap      # load shintolin.tsv and create the developer named by $SJANTOLIN_BOOTSTRAP_* (.env.agent, .env.agent.local)
 go run ./cmd/sjantolin -env agent tick ap        # run one tick group (ap, hourly, or day)
 go run ./cmd/sjantolin -env agent admin set-dev Ecce # manage accounts (set-dev, unset-dev, change-password, grant-badge, grant-ap, ban, unban)
 go run ./cmd/sjantolin -env agent play -db :memory: -no-cheats scripts/dev-map.jsonl scripts/playthrough.jsonl # organic playthrough

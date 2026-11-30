@@ -111,6 +111,14 @@ func (s *server) handleChatPost(w http.ResponseWriter, r *http.Request) {
 		dest = "/game/chat"
 	}
 
+	// The CoffeeScript original had no chat throttle; one player could flood
+	// every active player's message list (an /ooc line is stored once per
+	// recipient). See PORTING.md section 7.
+	if !s.chatCooldown.Allow(v.Character.ID) {
+		redirectWithError(w, r, dest, "You must wait before speaking again.")
+		return
+	}
+
 	now := s.clock().UTC()
 	err := s.store.Update(r.Context(), func(tx *store.Tx) error {
 		return game.ParseAndSendChat(tx, now, s.rng, v.Character.ID, r.FormValue("text"))

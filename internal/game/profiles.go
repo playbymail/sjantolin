@@ -193,6 +193,9 @@ func UpdateProfile(tx *store.Tx, d *data.Data, charID int, req UpdateProfileRequ
 	if req.Bio != nil || req.ImageURL != nil || req.Title != nil {
 		bio := char.Bio
 		if req.Bio != nil {
+			if tooLong(*req.Bio, MaxBioLength) {
+				return userError("Bio too long.")
+			}
 			bio = *req.Bio
 		}
 		imageURL := char.ImageURL

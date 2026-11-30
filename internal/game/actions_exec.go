@@ -708,6 +708,9 @@ func (c *actionContext) execTakeBuilding() error {
 // Coffee: data/actions/write.coffee
 // Coffee: commands/write.coffee
 func (c *actionContext) execWrite() error {
+	if tooLong(c.params.Message, MaxWritingLength) {
+		return userError("Message too long.")
+	}
 	if _, err := c.tx.EnsureTile(c.tile.X, c.tile.Y, c.tile.Z, defaultTerrainForZ(c.tile.Z)); err != nil {
 		return err
 	}

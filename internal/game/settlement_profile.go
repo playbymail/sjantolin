@@ -185,6 +185,9 @@ func UpdateSettlementProfile(tx *store.Tx, settlementID int, req UpdateSettlemen
 	if len(imageURL) > 100 {
 		return userError("Image URL too long.")
 	}
+	if tooLong(req.Description, MaxSettlementDescriptionLength) {
+		return userError("Description too long.")
+	}
 	if len(req.Motto) > 100 {
 		return userError("Motto too long.")
 	}

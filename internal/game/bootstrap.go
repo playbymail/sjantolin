@@ -7,8 +7,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
+	"github.com/playbymail/sjantolin/internal/cerrs"
 	"github.com/playbymail/sjantolin/internal/data"
 	"github.com/playbymail/sjantolin/internal/store"
 	"golang.org/x/crypto/bcrypt"
@@ -18,13 +20,30 @@ import (
 type BootstrapOptions struct {
 	MapName       string // embedded map name; defaults to "shintolin.tsv"
 	Tiles         []data.MapTile
-	AdminName     string // defaults to "Ecce"
-	AdminEmail    string // defaults to "ecce@example.com"
-	AdminPassword string // defaults to "password"
+	AdminName     string // required; registration rules (4-20 letters, digits, underscores)
+	AdminEmail    string // required; the admin logs in with this address
+	AdminPassword string // required; at most MaxPasswordLength bytes
 	AdminX        int
 	AdminY        int
 	Now           time.Time
+
+	// BcryptCost is the cost for hashing AdminPassword.
+	// Zero uses bcrypt.DefaultCost; tests and scripts may set bcrypt.MinCost.
+	BcryptCost int
 }
+
+// Sentinel errors returned by Bootstrap for a missing or invalid admin account.
+const (
+	ErrBootstrapNameRequired     = cerrs.Error("bootstrap: admin name is required")
+	ErrBootstrapInvalidName      = cerrs.Error("bootstrap: admin name must be 4-20 letters, digits, or underscores")
+	ErrBootstrapInvalidEmail     = cerrs.Error("bootstrap: admin email is missing or invalid")
+	ErrBootstrapPasswordRequired = cerrs.Error("bootstrap: admin password is required")
+	ErrBootstrapPasswordTooLong  = cerrs.Error("bootstrap: admin password is too long")
+)
+
+// MaxPasswordLength is the longest password, in bytes, that the login and
+// registration forms accept.
+const MaxPasswordLength = 64
 
 // BootstrapResult summarizes what Bootstrap created.
 type BootstrapResult struct {
@@ -66,14 +85,27 @@ func Bootstrap(ctx context.Context, st *store.Store, d *data.Data, opts Bootstra
 		}
 	}
 
-	if opts.AdminName == "" {
-		opts.AdminName = "Ecce"
+	// The admin account has no defaults: a well-known name and password on a
+	// developer account would hand the server to anyone who guessed them.
+	switch name := opts.AdminName; {
+	case name == "":
+		return res, ErrBootstrapNameRequired
+	case len(name) < 4 || len(name) > 20 || !validUsernameRe.MatchString(name):
+		return res, ErrBootstrapInvalidName
 	}
-	if opts.AdminEmail == "" {
-		opts.AdminEmail = "ecce@example.com"
+	opts.AdminEmail = strings.TrimSpace(opts.AdminEmail)
+	if !validEmailRe.MatchString(opts.AdminEmail) {
+		return res, ErrBootstrapInvalidEmail
 	}
-	if opts.AdminPassword == "" {
-		opts.AdminPassword = "password"
+	switch {
+	case opts.AdminPassword == "":
+		return res, ErrBootstrapPasswordRequired
+	case len(opts.AdminPassword) > MaxPasswordLength:
+		return res, ErrBootstrapPasswordTooLong
+	}
+	cost := opts.BcryptCost
+	if cost == 0 {
+		cost = bcrypt.DefaultCost
 	}
 	if opts.Now.IsZero() {
 		opts.Now = time.Now().UTC()
@@ -83,7 +115,7 @@ func Bootstrap(ctx context.Context, st *store.Store, d *data.Data, opts Bootstra
 		return res, err
 	}
 
-	hash, err := bcrypt.GenerateFromPassword([]byte(opts.AdminPassword), bcrypt.MinCost)
+	hash, err := bcrypt.GenerateFromPassword([]byte(opts.AdminPassword), cost)
 	if err != nil {
 		return res, fmt.Errorf("hash admin password: %w", err)
 	}

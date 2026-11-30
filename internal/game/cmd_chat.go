@@ -105,6 +105,10 @@ func ParseAndSendChat(tx *store.Tx, now time.Time, rng *Rand, charID int, rawTex
 		return err
 	}
 
+	if tooLong(rawText, MaxChatLength) {
+		return userError("Message too long.")
+	}
+
 	m := chatCommandRe.FindStringSubmatch(rawText)
 	if m == nil {
 		return nil
@@ -156,6 +160,9 @@ func Say(tx *store.Tx, now time.Time, rng *Rand, char *store.Character, target *
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return nil
+	}
+	if tooLong(text, MaxChatLength) {
+		return userError("Message too long.")
 	}
 
 	switch volume {

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/playbymail/sjantolin/internal/game"
 	"github.com/playbymail/sjantolin/internal/store"
 )
 
@@ -107,6 +108,7 @@ func TestChatHandlersGetAndPost(t *testing.T) {
 	}
 
 	// Invalid whisper from history redirects to /game/chat?error=...
+	env.now = env.now.Add(3 * time.Second) // past the chat cooldown
 	res = postForm(env.handler, "/game/chat", url.Values{
 		"origin": {"history"},
 		"text":   {"/w @Ghost boo"},
@@ -294,4 +296,64 @@ func TestRefusedRequestsDoNotUseCooldowns(t *testing.T) {
 	expect("attack_building again", "/game/actions/attack_building", url.Values{"item": {"axe_stone"}}, "wait+before+attacking+a+building+again")
 	// The refused attack still recorded the action cooldown, as in the original.
 	expect("search right after", "/game/actions/search", nil, "wait+before+taking+another+action")
+}
+
+// TestChatCooldownAndLimits checks that a character cannot post chat faster
+// than the chat cooldown, that over-long lines are refused, and that an
+// oversized request body is refused before any form parsing stores anything.
+func TestChatCooldownAndLimits(t *testing.T) {
+	env := newWebsiteTestEnv(t)
+
+	var aliceID int
+	err := env.store.Update(t.Context(), func(tx *store.Tx) error {
+		if err := tx.UpsertTile(10, 10, 0, "grassland_1", "westwood"); err != nil {
+			return err
+		}
+		var err error
+		aliceID, err = tx.CreateCharacter(store.NewCharacter{
+			Slug: "alice", Name: "Alice", Email: "alice@example.com", X: 10, Y: 10, Z: 0, Now: env.now,
+		})
+		return err
+	})
+	if err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	cookie := loginTestCookie(t, env, aliceID, false)
+
+	post := func(text string) string {
+		t.Helper()
+		res := postForm(env.handler, "/game/chat", url.Values{"text": {text}}, cookie)
+		if res.Code != http.StatusSeeOther {
+			t.Fatalf("post chat: status=%d", res.Code)
+		}
+		return res.Header().Get("Location")
+	}
+
+	if loc := post("msg-alpha"); loc != "/game" {
+		t.Fatalf("first chat: loc=%q, want /game", loc)
+	}
+	if loc := post("msg-bravo"); !strings.Contains(loc, "wait+before+speaking+again") {
+		t.Fatalf("chat inside cooldown: loc=%q, want wait error", loc)
+	}
+	env.now = env.now.Add(2 * time.Second)
+	if loc := post("msg-charlie"); loc != "/game" {
+		t.Fatalf("chat after cooldown: loc=%q, want /game", loc)
+	}
+
+	env.now = env.now.Add(2 * time.Second)
+	if loc := post(strings.Repeat("x", game.MaxChatLength+1)); !strings.Contains(loc, "Message+too+long") {
+		t.Fatalf("over-long chat: loc=%q, want too-long error", loc)
+	}
+
+	env.now = env.now.Add(2 * time.Second)
+	if loc := post(strings.Repeat("y", MaxRequestBodyBytes+1)); !strings.Contains(loc, "error=") {
+		t.Fatalf("oversized body: loc=%q, want error", loc)
+	}
+
+	res := getWithCookies(env.handler, "/game/chat", cookie)
+	body := res.Body.String()
+	if !strings.Contains(body, "msg-alpha") || strings.Contains(body, "msg-bravo") || !strings.Contains(body, "msg-charlie") ||
+		strings.Contains(body, "xxxxxxxxxx") || strings.Contains(body, "yyyyyyyyyy") {
+		t.Errorf("chat history should hold only first and third")
+	}
 }

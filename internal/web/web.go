@@ -25,6 +25,11 @@ import (
 //go:embed static
 var static embed.FS
 
+// MaxRequestBodyBytes caps every request body. The largest legitimate form is
+// a settlement description (game.MaxSettlementDescriptionLength characters),
+// far below this; without a cap, Go's form parser accepts up to 10 MB.
+const MaxRequestBodyBytes = 1 << 20
+
 // Config holds what the HTTP handlers need.
 type Config struct {
 	Store *store.Store
@@ -46,12 +51,14 @@ type Config struct {
 	LoginRateLimit    RateLimitConfig
 	RegisterRateLimit RateLimitConfig
 
-	// MoveCooldown, ActionCooldown, and AttackBuildingCooldown override the
-	// per-character minimum gaps between move (1000ms), action (1500ms), and
-	// attack_building (60s) requests. Zero uses defaults; negative disables.
+	// MoveCooldown, ActionCooldown, AttackBuildingCooldown, and ChatCooldown
+	// override the per-character minimum gaps between move (1000ms), action
+	// (1500ms), attack_building (60s), and chat (2s) requests. Zero uses
+	// defaults; negative disables.
 	MoveCooldown           time.Duration
 	ActionCooldown         time.Duration
 	AttackBuildingCooldown time.Duration
+	ChatCooldown           time.Duration
 }
 
 type server struct {
@@ -69,6 +76,7 @@ type server struct {
 	moveCooldown           *cooldownTracker
 	actionCooldown         *cooldownTracker
 	attackBuildingCooldown *cooldownTracker
+	chatCooldown           *cooldownTracker
 }
 
 func loadRawReleaseNotes() ([]data.ReleaseNote, error) {
@@ -127,6 +135,10 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	if attackBuildingGap == 0 {
 		attackBuildingGap = 60 * time.Second
 	}
+	chatGap := cfg.ChatCooldown
+	if chatGap == 0 {
+		chatGap = 2 * time.Second
+	}
 
 	srv := &server{
 		store:                  cfg.Store,
@@ -143,6 +155,7 @@ func NewHandler(cfg Config) (http.Handler, error) {
 		moveCooldown:           newCooldownTracker(moveGap, clock),
 		actionCooldown:         newCooldownTracker(actionGap, clock),
 		attackBuildingCooldown: newCooldownTracker(attackBuildingGap, clock),
+		chatCooldown:           newCooldownTracker(chatGap, clock),
 	}
 
 	files, err := fs.Sub(static, "static")
@@ -249,7 +262,7 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	mux.Handle("GET /fonts/{path...}", fileServer)
 	mux.Handle("GET /bootstrap-3.3.5-dist/{path...}", fileServer)
 
-	return http.NewCrossOriginProtection().Handler(mux), nil
+	return http.MaxBytesHandler(http.NewCrossOriginProtection().Handler(mux), MaxRequestBodyBytes), nil
 }
 
 // healthz reports that the server is up.

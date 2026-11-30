@@ -26,6 +26,7 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/playbymail/sjantolin"
 	"github.com/playbymail/sjantolin/internal/cerrs"
@@ -203,23 +204,60 @@ func initDB(ctx context.Context, args []string, stdout, stderr io.Writer) error 
 	return err
 }
 
+// Environment variables that name the initial developer account. They are
+// read only from the environment (including .env files), never from flags, so
+// the secret stays out of shell history and process listings.
+const (
+	envBootstrapAccount = "SJANTOLIN_BOOTSTRAP_ACCOUNT"
+	envBootstrapEmail   = "SJANTOLIN_BOOTSTRAP_EMAIL"
+	envBootstrapSecret  = "SJANTOLIN_BOOTSTRAP_SECRET"
+
+	// minBootstrapSecretLength is the shortest secret bootstrap accepts, in characters.
+	minBootstrapSecretLength = 12
+)
+
 // bootstrap initializes the schema, loads the world map, and creates an
-// initial developer account if one does not already exist.
+// initial developer account if one does not already exist. The account comes
+// from $SJANTOLIN_BOOTSTRAP_ACCOUNT, $SJANTOLIN_BOOTSTRAP_EMAIL, and
+// $SJANTOLIN_BOOTSTRAP_SECRET; all three are required.
 // Coffee: bin/dev/bootstrap-production
 func bootstrap(ctx context.Context, args []string, stdout, stderr io.Writer) error {
-	var db, mapArg, adminName, adminEmail, adminPassword string
+	var db, mapArg string
 	fs := flag.NewFlagSet("sjantolin bootstrap", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	dbFlag(fs, &db)
 	fs.StringVar(&mapArg, "map", "shintolin.tsv", "embedded map name (shintolin.tsv) or path to a TSV map file")
-	fs.StringVar(&adminName, "admin", "Ecce", "initial developer character name")
-	fs.StringVar(&adminEmail, "email", "ecce@example.com", "initial developer email")
-	fs.StringVar(&adminPassword, "password", "password", "initial developer password")
+	fs.Usage = func() {
+		fmt.Fprintf(fs.Output(), "usage: sjantolin bootstrap [-db path] [-map name-or-file]\n\n"+
+			"The initial developer account is read from the environment:\n"+
+			"  %s  character name (4-20 letters, digits, underscores)\n"+
+			"  %s    login email address\n"+
+			"  %s   login password (%d-%d characters)\n\n",
+			envBootstrapAccount, envBootstrapEmail, envBootstrapSecret,
+			minBootstrapSecretLength, game.MaxPasswordLength)
+		fs.PrintDefaults()
+	}
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() > 0 {
 		return fmt.Errorf("bootstrap: unexpected argument %q", fs.Arg(0))
+	}
+
+	adminName := os.Getenv(envBootstrapAccount)
+	adminEmail := os.Getenv(envBootstrapEmail)
+	adminSecret := os.Getenv(envBootstrapSecret)
+	for _, v := range []struct{ name, value string }{
+		{envBootstrapAccount, adminName},
+		{envBootstrapEmail, adminEmail},
+		{envBootstrapSecret, adminSecret},
+	} {
+		if v.value == "" {
+			return fmt.Errorf("bootstrap: $%s is not set", v.name)
+		}
+	}
+	if utf8.RuneCountInString(adminSecret) < minBootstrapSecretLength {
+		return fmt.Errorf("bootstrap: $%s must be at least %d characters", envBootstrapSecret, minBootstrapSecretLength)
 	}
 
 	d, err := data.Load()
@@ -231,7 +269,7 @@ func bootstrap(ctx context.Context, args []string, stdout, stderr io.Writer) err
 		MapName:       mapArg,
 		AdminName:     adminName,
 		AdminEmail:    adminEmail,
-		AdminPassword: adminPassword,
+		AdminPassword: adminSecret,
 	}
 	if raw, readErr := os.ReadFile(mapArg); readErr == nil {
 		tiles, parseErr := data.ParseMapTSV(string(raw))
@@ -434,6 +472,23 @@ func runAdmin(ctx context.Context, args []string, stdout, stderr io.Writer) erro
 	return nil
 }
 
+// Limits on the HTTP server so slow or idle clients cannot hold connections
+// open indefinitely. Every page is rendered server-side from SQLite, so a
+// response that takes longer than WriteTimeout is a bug, not a slow page.
+const (
+	serverReadHeaderTimeout = 10 * time.Second
+	serverReadTimeout       = 30 * time.Second
+	serverWriteTimeout      = 60 * time.Second
+	serverIdleTimeout       = 120 * time.Second
+	serverMaxHeaderBytes    = 64 << 10
+)
+
+// isLoopback reports whether addr is a TCP address only this machine can reach.
+func isLoopback(addr net.Addr) bool {
+	tcp, ok := addr.(*net.TCPAddr)
+	return ok && tcp.IP.IsLoopback()
+}
+
 // serve starts the HTTP server and tick scheduler, stopping both cleanly when ctx is cancelled.
 func serve(ctx context.Context, env string, args []string, stderr io.Writer) error {
 	cfg, err := parseServeFlags(args, stderr)
@@ -470,6 +525,11 @@ func serve(ctx context.Context, env string, args []string, stderr io.Writer) err
 	if err != nil {
 		return err
 	}
+	if cfg.trustProxy && !isLoopback(ln.Addr()) {
+		fmt.Fprintf(stderr, "sjantolin: warning: trusting X-Forwarded-For while listening on %s; "+
+			"clients that reach this address directly can forge their IP address. "+
+			"Listen on 127.0.0.1 behind the proxy, or turn off SJANTOLIN_TRUST_PROXY.\n", ln.Addr())
+	}
 
 	schedCtx, stopSched := context.WithCancel(ctx)
 	schedDone := make(chan struct{})
@@ -487,7 +547,11 @@ func serve(ctx context.Context, env string, args []string, stderr io.Writer) err
 
 	srv := &http.Server{
 		Handler:           handler,
-		ReadHeaderTimeout: 10 * time.Second,
+		ReadHeaderTimeout: serverReadHeaderTimeout,
+		ReadTimeout:       serverReadTimeout,
+		WriteTimeout:      serverWriteTimeout,
+		IdleTimeout:       serverIdleTimeout,
+		MaxHeaderBytes:    serverMaxHeaderBytes,
 	}
 
 	errCh := make(chan error, 1)

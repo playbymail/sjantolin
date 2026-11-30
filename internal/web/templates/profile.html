@@ -121,7 +121,7 @@
                 <form method="POST" action="/profile/{{.Character.Slug}}" autocomplete="off">
                   <div class="form-group">
                     <label for="bio">Character Description <a href="https://en.wikipedia.org/wiki/Markdown#Example">(Markdown syntax)</a></label>
-                    <textarea class="form-control" id="bio" name="bio">{{.Character.Bio}}</textarea>
+                    <textarea class="form-control" id="bio" name="bio" maxlength="2000">{{.Character.Bio}}</textarea>
                   </div>
 
                   <div class="form-group">

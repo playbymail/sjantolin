@@ -886,17 +886,28 @@ func checkTimes(times int) error {
 
 // --- Commands ---
 
+// The admin account a play bootstrap command creates when the script names none.
+const (
+	playDefaultAdmin    = "Ecce"
+	playDefaultEmail    = "ecce@example.com"
+	playDefaultPassword = "password"
+)
+
 func (p *player) bootstrap(ctx context.Context, raw []byte, res *playResult) error {
 	cmd, err := decode[playBootstrap](raw)
 	if err != nil {
 		return err
 	}
+	// play builds throwaway worlds for scripted tests, so unlike the
+	// bootstrap subcommand it supplies a well-known admin account by default
+	// and hashes its password at the cheapest bcrypt cost.
 	opts := game.BootstrapOptions{
 		MapName:       cmd.Map,
-		AdminName:     cmd.Admin,
-		AdminEmail:    cmd.Email,
-		AdminPassword: cmd.Password,
+		AdminName:     cmp.Or(cmd.Admin, playDefaultAdmin),
+		AdminEmail:    cmp.Or(cmd.Email, playDefaultEmail),
+		AdminPassword: cmp.Or(cmd.Password, playDefaultPassword),
 		Now:           res.Now,
+		BcryptCost:    bcrypt.MinCost,
 	}
 	if cmd.X != nil {
 		opts.AdminX = *cmd.X

@@ -10,7 +10,7 @@ sjantolin -env <environment> [command] [flags]
 |---|---|
 | `serve` | Runs the web server and the periodic tick scheduler. The default when no command is given. |
 | `initdb` | Creates the database tables. Safe to repeat. |
-| `bootstrap` | Loads the world map (`shintolin.tsv`) and creates the initial developer account (`Ecce`). |
+| `bootstrap` | Loads the world map (`shintolin.tsv`) and creates the initial developer account named by `$SJANTOLIN_BOOTSTRAP_ACCOUNT`, `$SJANTOLIN_BOOTSTRAP_EMAIL`, and `$SJANTOLIN_BOOTSTRAP_SECRET` (all required; never flags). |
 | `tick` | Runs one tick group now: `ap`, `hourly`, or `day`. |
 | `admin` | Manages accounts (`set-dev`, `unset-dev`, `change-password`, `grant-badge`, `grant-ap`, `ban`, `unban`). |
 | `play` | Runs a script of game commands without the web server, printing one JSON object per command. |
@@ -40,7 +40,7 @@ A script is one JSON object per line. Blank lines and lines starting with `#` or
 
 | `do` | Members | What it does |
 |---|---|---|
-| `bootstrap` | optional `map`, `tiles`, `admin`, `email`, `password`, `x`, `y` | Initializes schema, loads a map (default `shintolin.tsv`) or inline tiles, and ensures the admin account exists. |
+| `bootstrap` | optional `map`, `tiles`, `admin`, `email`, `password`, `x`, `y` | Initializes schema, loads a map (default `shintolin.tsv`) or inline tiles, and ensures the admin account exists (default `Ecce` / `ecce@example.com` / `password`, for throwaway test worlds only). |
 | `signup` | `name`; optional `email`, `password`, `settlement` | Registers a player. Without `password`, the player cannot log in through the web. |
 | `login` | `email`, `password` | Verifies player credentials via `game.Authorize`. |
 | `act` | `as`, `action`; optional `item`, `recipe`, `building`, `count`/`number`/`quantity`, `dir`/`x`/`y`/`z`, `text`/`message`, `option`, `target`, `times`, `until`, `expect` | Executes `move`, `say`, `settle`, or any of the 25 game actions. Supports `times` / `until` loops and `expect` substring checks. |

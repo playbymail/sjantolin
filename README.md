@@ -16,7 +16,8 @@ Sjantolin is a Go/SQLite port of [JohnJuraz/shintolin-1](https://github.com/John
 Requires Go 1.27+.
 
 ```sh
-# 1. Initialize the SQLite database and load the world map + admin account Ecce
+# 1. Initialize the SQLite database and load the world map + your developer account
+#    (set SJANTOLIN_BOOTSTRAP_* in .env.development.local first; see below)
 mkdir -p tmp
 go run ./cmd/sjantolin -env development bootstrap -db tmp/sjantolin.db
 
@@ -26,13 +27,17 @@ go run ./cmd/sjantolin -env development serve -db tmp/sjantolin.db -addr localho
 
 Browse to `http://localhost:8080/`.
 
-### Default Administrator Account
+### Initial Developer Account
 
-`bootstrap` creates a developer account named `Ecce` with email `ecce@example.com` and password `password` (overridable with `-admin`, `-email`, `-password`). Change the password before exposing a server to the internet:
+`bootstrap` creates the first developer account from three environment variables, which it requires and never takes as flags (keep them in `.env.<env>.local`, which Git ignores):
 
 ```sh
-go run ./cmd/sjantolin -env production admin change-password Ecce '<new-password>'
+SJANTOLIN_BOOTSTRAP_ACCOUNT=<character name: 4-20 letters, digits, underscores>
+SJANTOLIN_BOOTSTRAP_EMAIL=<login email>
+SJANTOLIN_BOOTSTRAP_SECRET=<password: 12-64 characters>
 ```
+
+There is no default account. If the account already exists, `bootstrap` leaves it unchanged.
 
 ## CLI Subcommands
 
@@ -42,7 +47,7 @@ All operational subcommands accept `-env <development|test|production|agent>` (o
 sjantolin version
 sjantolin -env <env> serve [-addr host:port] [-db path] [-trust-proxy]
 sjantolin -env <env> initdb [-db path]
-sjantolin -env <env> bootstrap [-db path] [-map name-or-file] [-admin name] [-email addr] [-password pw]
+sjantolin -env <env> bootstrap [-db path] [-map name-or-file]   # account from $SJANTOLIN_BOOTSTRAP_*
 sjantolin -env <env> tick [-db path] <ap|hourly|day>
 sjantolin -env <env> admin [-db path] <set-dev|unset-dev|change-password|grant-badge|grant-ap|ban|unban> ...
 sjantolin -env <env> play [-db path] [-seed n] [-now RFC3339] [-keep-going] [-no-cheats] [script ...]
@@ -57,7 +62,10 @@ Settings are loaded from environment files in precedence order (`.env.<env>.loca
 | `SJANTOLIN_HOST` | Listen host | `localhost` |
 | `SJANTOLIN_PORT` | Listen port | `8080` |
 | `SJANTOLIN_DATABASE` | SQLite database path (or `:memory:`) | `sjantolin.db` |
-| `SJANTOLIN_TRUST_PROXY` | Trust `X-Forwarded-For` and `X-Forwarded-Proto` | `false` |
+| `SJANTOLIN_TRUST_PROXY` | Trust `X-Forwarded-For` and `X-Forwarded-Proto`; only behind a proxy, listening on loopback | `false` |
+| `SJANTOLIN_BOOTSTRAP_ACCOUNT` | `bootstrap`: developer character name | required |
+| `SJANTOLIN_BOOTSTRAP_EMAIL` | `bootstrap`: developer login email | required |
+| `SJANTOLIN_BOOTSTRAP_SECRET` | `bootstrap`: developer password (12-64 characters) | required |
 | `SJANTOLIN_PUBLIC_URL` | Public base URL | — |
 | `SJANTOLIN_FILES_DIR` | Scratch/data directory | — |
 | `SJANTOLIN_FORCE_SEASON` | Pin game calendar to `SPRING`, `SUMMER`, `AUTUMN`, or `WINTER` | — |
