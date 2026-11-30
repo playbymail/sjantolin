@@ -30,6 +30,7 @@ Current status:
 go vet ./...
 go test ./...
 go test ./internal/dotenv -run TestName          # a single test
+go test ./internal/game -run '^$' -fuzz '^FuzzEngine$' -fuzztime 10m -fuzzminimizetime 5s # fuzz the engine (also FuzzSlugify, FuzzValidateHTTPURL, FuzzDecodeMessagePayload; FuzzRenderMarkdown in ./internal/web; FuzzPlay in ./cmd/sjantolin)
 go run ./cmd/sjantolin version                   # print version (needs no -env)
 go run ./cmd/sjantolin -env agent initdb         # create database tables; safe to repeat
 go run ./cmd/sjantolin -env agent bootstrap      # load shintolin.tsv and create admin Ecce
